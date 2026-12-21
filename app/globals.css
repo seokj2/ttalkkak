@@ -802,3 +802,13 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .vftag{font-size:11px;background:#c6f432;color:#16181d;border-radius:6px;padding:2px 6px;font-weight:700}
 .vfenv{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
 .vfenv button[aria-pressed=true]{background:#16181d;color:#fff}
+
+.runmore{margin-top:8px;font-size:13px}
+.runmore summary{cursor:pointer;color:var(--mute);list-style:none;display:inline-flex;align-items:center;gap:4px;min-height:32px}
+.runmore summary::-webkit-details-marker{display:none}
+.runmore summary::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+.runmore[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
+.runlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.runlist a{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px;color:var(--ink);text-decoration:none;background:var(--bg)}
+.runlist a:hover{border-color:var(--ink)}
+.runlist .kr{font-size:11px;color:var(--mute)}

@@ -5,6 +5,7 @@ import { browserClient } from '@/lib/supabase';
 import { claudeUrl, fitsClaude, fitsUrl, gptUrl, type Media, type Recipe } from '@/lib/seed';
 import { track, useMe } from '@/lib/useMe';
 import { Avatar } from './Avatar';
+import { RUNS, runUrl } from '@/lib/run';
 
 // 클립보드 권한이 막힌 브라우저(앱 안 브라우저 등)에서도 되게 예전 방식으로 한 번 더
 const copyText = async (t: string) => {
@@ -37,6 +38,21 @@ export function AiButtons({ p, ai, rid, higgsRef }: { p: string; ai: string[]; r
         )}
         <button type="button" className={ai.some((a) => a !== 'code') ? undefined : 'btn'} onClick={() => { open(); copyText(p); say(ai.includes('code') ? '복사했어요. Claude 앱 Code 탭에 붙여넣으세요' : '복사했어요'); }}>{ai.includes('code') ? '프롬프트 복사' : '복사'}</button>
       </div>
+      {(ai.includes('gpt') || ai.includes('claude') || ai.includes('code')) && (
+        <details className="runmore">
+          <summary>다른 AI로 열기</summary>
+          <div className="runlist">
+            {RUNS.filter((r) => (ai.includes('code') ? r.group === 'code' : r.group !== 'code') && !(ai.includes('code') && r.id === 'claude-code')).map((r) => {
+              const u = runUrl(r, p);
+              return (
+                <a key={r.id} href={u.href} target="_blank" rel="noopener" onClick={() => { open(); if (!u.filled) { copyText(p); say(`복사했어요. ${r.name}에 붙여넣으세요`); } }}>
+                  {r.name}{r.group === 'kr' && <span className="kr">국내</span>}
+                </a>
+              );
+            })}
+          </div>
+        </details>
+      )}
       {msg && <p className="note ok">{msg}</p>}
     </>
   );
