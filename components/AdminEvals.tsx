@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 type Use = { in: number; out: number; cost: number; turns: number; ms: number };
 type Side = { imgs?: { desktop: string; mobile: string }; text?: string; usage?: Use; ok?: boolean; missing?: boolean };
-type Row = { id: string; repo: string; task: string; out: string; status: string; plain: Side; skill: Side; judge: { winner?: string; plain?: number; skill?: number; reasons?: string[] }; note?: string; run_url?: string; created_at: string };
+type Row = { id: string; repo: string; task: string; out: string; status: string; plain: Side; skill: Side; judge: { winner?: string; plain?: number; skill?: number; same?: number; total?: number; reasons?: string[]; byAge?: Record<string, { plain: number; skill: number; same: number }> }; note?: string; run_url?: string; created_at: string };
 
 const k = (n?: number) => (n ? (n >= 1000 ? Math.round(n / 1000) + 'k' : String(n)) : '-');
 const ST: Record<string, string> = { pending: '확인 대기', approved: '딸깍 S', rejected: '버림', failed: '실패' };
@@ -11,6 +11,18 @@ const ST: Record<string, string> = { pending: '확인 대기', approved: '딸깍
 function UseLine({ u }: { u?: Use }) {
   if (!u) return null;
   return <span className="mono">입력 {k(u.in)} · 출력 {k(u.out)} · {u.turns}턴 · {Math.round(u.ms / 1000)}초{u.cost ? ` · API로 치면 $${u.cost}` : ''}</span>;
+}
+
+export function Ages({ by }: { by: Record<string, { plain: number; skill: number; same: number }> }) {
+  const order = ['10대', '20대', '30대', '40대', '50대', '60대 이상'];
+  return (
+    <div className="ages">
+      {order.filter((k) => by[k]).map((k) => { const v = by[k], n = v.plain + v.skill + v.same || 1; return (
+        <div key={k}><span>{k}</span><div className="bar"><i className="s" style={{ width: `${(v.skill / n) * 100}%` }} /><i className="e" style={{ width: `${(v.same / n) * 100}%` }} /><i className="p" style={{ width: `${(v.plain / n) * 100}%` }} /></div><small className="mono">{v.skill}:{v.plain}</small></div>
+      ); })}
+      <p className="lg"><i className="s" />스킬 써서 <i className="e" />같음 <i className="p" />스킬 없이</p>
+    </div>
+  );
 }
 
 export default function AdminEvals() {
@@ -39,7 +51,7 @@ export default function AdminEvals() {
           <div className="evh">
             <b>{r.repo}</b>
             <span className={'evs s-' + r.status}>{ST[r.status] || r.status}</span>
-            {r.judge?.winner && <span className="evw">심사: {r.judge.winner === 'skill' ? '스킬 쪽이 나음' : r.judge.winner === 'plain' ? '스킬 없는 쪽이 나음' : '비슷함'} ({r.judge.plain ?? '-'} : {r.judge.skill ?? '-'})</span>}
+            {r.judge?.winner && <span className="evw">{r.judge.total ? `가상 사용자 ${r.judge.total}명: 스킬 ${r.judge.skill} · 없이 ${r.judge.plain} · 같음 ${r.judge.same}` : `심사 점수 없이 ${r.judge.plain ?? '-'} : 스킬 ${r.judge.skill ?? '-'}`}</span>}
             <small>{new Date(r.created_at).toLocaleString('ko-KR')}{r.run_url && <> · <a href={r.run_url} target="_blank" rel="noopener">실행 기록</a></>}</small>
           </div>
           <p className="evt">{r.task}</p>
@@ -59,6 +71,7 @@ export default function AdminEvals() {
               </div>
             ))}
           </div>
+          {r.judge?.byAge && <Ages by={r.judge.byAge} />}
           {!!r.judge?.reasons?.length && <ul className="evrs">{r.judge.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
           {r.note && <p className="note">{r.note}</p>}
           {r.status === 'pending' && (

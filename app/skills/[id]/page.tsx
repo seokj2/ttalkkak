@@ -6,6 +6,7 @@ import Copy from '@/components/Copy';
 import TrySkill from '@/components/TrySkill';
 import { AiButtons } from '@/components/RecipeParts';
 import AdminSkillLink from '@/components/AdminSkillLink';
+import { Ages } from '@/components/AdminEvals';
 import { allRecipes, counts, profileNames, starData } from '@/lib/db';
 import { fmtStars, installCmd, SKILLS as SEED } from '@/lib/seed';
 import { allSkills } from '@/lib/skills';
@@ -75,7 +76,13 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
                   <figure><pre className="p vstx">{meta.s.afterText}</pre><figcaption>스킬 써서</figcaption></figure>
                 </div>
               )}
-              {!!meta.s.judge?.reasons?.length && <ul className="vsr">{meta.s.judge.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
+              {meta.s.judge?.total ? (
+                <div className="panel">
+                  <p className="pv"><b>가상 한국인 사용자 {meta.s.judge.total}명</b> 중 <b>{meta.s.judge.skill}명</b>이 스킬 쪽, {meta.s.judge.plain}명이 스킬 없는 쪽을 골랐어요{meta.s.judge.same ? ` (${meta.s.judge.same}명은 차이 없음)` : ''}.</p>
+                  {meta.s.judge.byAge && <Ages by={meta.s.judge.byAge} />}
+                  {meta.s.judge.quotes && <div className="qs">{[...meta.s.judge.quotes.skill.slice(0, 2), ...meta.s.judge.quotes.plain.slice(0, 2)].map((q) => <p key={q}>“{q}”</p>)}</div>}
+                </div>
+              ) : !!meta.s.judge?.reasons?.length && <ul className="vsr">{meta.s.judge.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
               {meta.s.usage?.plain && meta.s.usage?.skill && (
                 <div className="scroll"><table className="vsu"><thead><tr><th></th><th>스킬 없이</th><th>스킬 써서</th></tr></thead><tbody>
                   <tr><th>쓴 토큰</th><td>{tok(meta.s.usage.plain)}</td><td>{tok(meta.s.usage.skill)}</td></tr>

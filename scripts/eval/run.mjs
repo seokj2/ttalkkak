@@ -117,21 +117,51 @@ async function upload(file, path) {
   return `${SB}/storage/v1/object/public/media/${path}`;
 }
 
-// 4. 눈가림 심사: 어느 쪽이 스킬인지 모르게 A/B 를 섞어서 비교
-function judge(task, out, a, b, dir) {
+// 4. 눈가림 심사: 고정된 한국인 가상 사용자 100명이 A/B(어느 쪽이 스킬인지 모름)를 보고 하나씩 고름. 10명씩 묶어 10번 실행
+const PERSONAS = JSON.parse(readFileSync(join(ROOT, 'scripts/eval/personas.json'), 'utf8'));
+const who = (p) => `${p.id}. ${p.age}세 ${p.sex} ${p.job}, AI ${p.ai}, 주로 ${p.device}로 봄, ${p.trait}`;
+
+function judge(task, out, dir) {
   const files = out === '화면'
-    ? `A: A-desktop-first.png, A-mobile.png\nB: B-desktop-first.png, B-mobile.png (모두 이 폴더에 있어요. 이미지 파일을 직접 열어 보세요)`
-    : `A: A.md\nB: B.md`;
-  const prompt = `두 결과물을 같은 요청으로 만들었어. 어느 쪽이 요청을 더 잘 해냈는지 냉정하게 심사해.
+    ? 'A: A-desktop-first.png(PC 첫 화면), A-mobile.png(폰 전체)\nB: B-desktop-first.png, B-mobile.png (이 폴더의 이미지 파일을 직접 열어 보세요)'
+    : 'A: A.md\nB: B.md';
+  const votes = [], usage = { in: 0, out: 0, cost: 0, turns: 0, ms: 0 };
+  for (let i = 0; i < PERSONAS.length; i += 10) {
+    const group = PERSONAS.slice(i, i + 10);
+    const prompt = `같은 요청으로 만든 결과물 두 개가 있어. 아래 한국 사람 10명이 각자 자기 입장이 되어 실제로 쓸 쪽을 하나 골라.
 요청: """${task}"""
 ${files}
 
-기준: 요청한 내용이 다 들어갔는지, 실제로 쓸 수 있는 완성도인지, ${out === '화면' ? '화면 디자인 품질(뻔한 AI 티가 나는지, 휴대폰에서 깨지지 않는지)' : '글의 자연스러움과 정확함(AI 티, 빠진 내용)'}.
-점수는 각 10점 만점. 차이가 작으면 tie 로 해.
-JSON 한 줄만 출력: {"winner":"A"|"B"|"tie","A":점수,"B":점수,"reasons":["한국어 한 문장", "...", "..."]}`;
-  const r = claude(dir, prompt, 20);
-  const m = r.text.match(/\{[\s\S]*\}/);
-  try { return { ...JSON.parse(m[0]), usage: r.usage }; } catch { return { winner: 'tie', A: 0, B: 0, reasons: ['심사 결과를 읽지 못했어요'], usage: r.usage }; }
+사람들:
+${group.map(who).join('\n')}
+
+규칙: 각 사람의 나이·직업·AI 경험·기기·성향대로 판단해. 서로 의견을 맞추지 마. ${out === '화면' ? '폰으로 보는 사람은 폰 화면을 기준으로 봐.' : ''} 정말 차이를 못 느끼면 "같음".
+why 는 그 사람 말투로 25자 안쪽 한 문장.
+JSON 배열만 출력: [{"id":번호,"pick":"A"|"B"|"같음","why":"..."}]`;
+    const r = claude(dir, prompt, 15);
+    for (const k of Object.keys(usage)) usage[k] += r.usage[k] || 0;
+    const m = r.text.match(/\[[\s\S]*\]/);
+    try { for (const v of JSON.parse(m[0])) if (group.some((p) => p.id === v.id)) votes.push(v); } catch { console.error('심사 묶음 읽기 실패', i); }
+  }
+  usage.cost = Math.round(usage.cost * 100) / 100;
+  return { votes, usage };
+}
+
+function tally(votes, A) {
+  const side = (v) => (v.pick === 'A' ? A : v.pick === 'B' ? (A === 'skill' ? 'plain' : 'skill') : 'same');
+  const by = (key) => {
+    const o = {};
+    for (const v of votes) { const p = PERSONAS.find((x) => x.id === v.id); const k = p?.[key] || '?'; o[k] ||= { plain: 0, skill: 0, same: 0 }; o[k][side(v)]++; }
+    return o;
+  };
+  const c = { plain: 0, skill: 0, same: 0 };
+  for (const v of votes) c[side(v)]++;
+  const n = votes.length || 1;
+  const winner = Math.abs(c.skill - c.plain) < n * 0.1 ? 'tie' : c.skill > c.plain ? 'skill' : 'plain';
+  const quote = (s) => votes.filter((v) => side(v) === s).slice(0, 4).map((v) => { const p = PERSONAS.find((x) => x.id === v.id); return `${p.age}세 ${p.job}: ${v.why}`; });
+  return { winner, plain: c.plain, skill: c.skill, same: c.same, total: votes.length, byAge: by('group'), byAi: by('ai'), byDevice: by('device'),
+    quotes: { skill: quote('skill'), plain: quote('plain') }, reasons: [...quote('skill').slice(0, 2), ...quote('plain').slice(0, 2)],
+    votes: votes.map((v) => ({ id: v.id, side: side(v), why: v.why })) };
 }
 
 async function main() {
@@ -182,9 +212,8 @@ async function main() {
     row.status = 'failed';
     row.note = '결과 파일이 안 나온 쪽이 있어요';
   } else {
-    const j = judge(task, s.out, A, B, judgeDir);
-    const map = (w) => (w === 'A' ? A : w === 'B' ? B : 'tie');
-    row.judge = { winner: map(j.winner), plain: j[A === 'plain' ? 'A' : 'B'], skill: j[A === 'skill' ? 'A' : 'B'], reasons: (j.reasons || []).map((x) => String(x).replace(/\bA\b/g, `[${A === 'skill' ? '스킬' : '없이'}]`).replace(/\bB\b/g, `[${B === 'skill' ? '스킬' : '없이'}]`)), usage: j.usage };
+    const j = judge(task, s.out, judgeDir);
+    row.judge = { ...tally(j.votes, A), usage: j.usage, panel: 100 };
   }
   await rest('skill_evals', { method: 'POST', body: JSON.stringify(row), headers: { prefer: 'return=minimal' } });
   console.log('저장했어요:', id, JSON.stringify(row.judge));

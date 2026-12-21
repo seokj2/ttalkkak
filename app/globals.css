@@ -926,3 +926,14 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .bulk ul{list-style:none;margin:10px 0;padding:0;max-height:360px;overflow:auto;display:grid;gap:4px}
 .bulk li{font-size:13px}
 .bulk li span{color:var(--mute)}
+.ages{display:grid;gap:6px;margin:12px 0;max-width:520px}
+.ages>div{display:grid;grid-template-columns:5.5em 1fr 3.2em;gap:8px;align-items:center;font-size:13px}
+.ages .bar{display:flex;height:12px;background:var(--bar2);overflow:hidden}
+.ages i{display:block;height:100%}
+.ages i.s{background:var(--key)}.ages i.e{background:var(--bd)}.ages i.p{background:var(--ink)}
+.ages .lg{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--mute);margin:4px 0 0}
+.ages .lg i{width:10px;height:10px;display:inline-block;margin-right:4px}
+.panel{margin-top:14px}
+.panel .pv{margin:0;font-size:15px}
+.qs{display:grid;gap:6px;margin-top:10px}
+.qs p{margin:0;font-size:14px;color:var(--ink-2,var(--mute))}
