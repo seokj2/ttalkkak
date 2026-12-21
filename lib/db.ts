@@ -108,6 +108,19 @@ export async function counts() {
   return { ddk, followers };
 }
 
+// 목록 카드용 숫자: 딸깍(연 횟수)·추천·후기
+export async function cardStats() {
+  const sb = await serverClient();
+  const ddk: Record<string, number> = {}, votes: Record<string, number> = {}, reviews: Record<string, number> = {};
+  if (sb) {
+    const [o, v, c] = await Promise.all([sb.rpc('open_counts'), sb.rpc('vote_counts'), sb.from('comments').select('recipe_id').limit(10000)]);
+    ((o.data as { recipe_id: string; n: number }[] | null) || []).forEach((r) => (ddk[r.recipe_id] = Number(r.n) || 0));
+    ((v.data as { recipe_id: string; n: number }[] | null) || []).forEach((r) => (votes[r.recipe_id] = Number(r.n) || 0));
+    ((c.data as { recipe_id: string }[] | null) || []).forEach((r) => (reviews[r.recipe_id] = (reviews[r.recipe_id] || 0) + 1));
+  }
+  return { ddk, votes, reviews };
+}
+
 export async function starData() {
   const stars: Record<string, number> = {};
   const growth: Record<string, number> = {};

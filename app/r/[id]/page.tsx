@@ -100,7 +100,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
             </>
           ) : (
             <>
-              <PromptSteps rid={x.id} higgsRef={higgsRef} example={x.example} steps={x.p2 ? [['기획 프롬프트 보내기', x.prompt, x.ai], ['질문에 답하고 스토리보드가 나오면', x.p2, []]] : [[x.ai.includes('code') ? 'Claude Code에 붙여넣기' : '프롬프트 보내기', x.prompt, x.ai]]} />
+              <PromptSteps rid={x.id} media={x.category === '사진' || x.category === '영상'} higgsRef={higgsRef} example={x.example} steps={x.p2 ? [['기획 프롬프트 보내기', x.prompt, x.ai], ['질문에 답하고 스토리보드가 나오면', x.p2, []]] : [[x.ai.includes('code') ? 'Claude Code에 붙여넣기' : '프롬프트 보내기', x.prompt, x.ai]]} />
               {x.needsPhoto && <p className="note">열리면 사진만 첨부해서 보내세요.</p>}
               {x.fnote && <p className="note" dangerouslySetInnerHTML={{ __html: x.fnote }} />}
             </>

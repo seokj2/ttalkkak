@@ -17,7 +17,7 @@ const copyText = async (t: string) => {
   } catch {}
 };
 
-export function AiButtons({ p, ai, rid, higgsRef }: { p: string; ai: string[]; rid: string; higgsRef?: string }) {
+export function AiButtons({ p, ai, rid, higgsRef, media }: { p: string; ai: string[]; rid: string; higgsRef?: string; media?: boolean }) {
   const [msg, setMsg] = useState('');
   const open = () => track(rid, 'open');
   const say = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
@@ -38,21 +38,22 @@ export function AiButtons({ p, ai, rid, higgsRef }: { p: string; ai: string[]; r
         )}
         <button type="button" className={ai.some((a) => a !== 'code') ? undefined : 'btn'} onClick={() => { open(); copyText(p); say(ai.includes('code') ? '복사했어요. Claude 앱 Code 탭에 붙여넣으세요' : '복사했어요'); }}>{ai.includes('code') ? '프롬프트 복사' : '복사'}</button>
       </div>
-      {(ai.includes('gpt') || ai.includes('claude') || ai.includes('code')) && (
-        <details className="runmore">
-          <summary>다른 AI로 열기</summary>
-          <div className="runlist">
-            {RUNS.filter((r) => (ai.includes('code') ? r.group === 'code' : r.group !== 'code') && !(ai.includes('code') && r.id === 'claude-code')).map((r) => {
-              const u = runUrl(r, p);
-              return (
-                <a key={r.id} href={u.href} target="_blank" rel="noopener" onClick={() => { open(); if (!u.filled) { copyText(p); say(`복사했어요. ${r.name}에 붙여넣으세요`); } }}>
-                  {r.name}{r.group === 'kr' && <span className="kr">국내</span>}
-                </a>
-              );
-            })}
+      {(ai.includes('gpt') || ai.includes('claude') || ai.includes('code')) && (() => {
+        const list = RUNS.filter((r) => (ai.includes('code') ? r.group === 'code' : r.group !== 'code') && !(ai.includes('code') && r.id === 'claude-code'));
+        const link = (r: (typeof RUNS)[number]) => {
+          const u = runUrl(r, p);
+          return <a key={r.id} href={u.href} target="_blank" rel="noopener" onClick={() => { open(); if (!u.filled) { copyText(p); say(`복사했어요. ${r.name}에 붙여넣으세요`); } }}>{r.name}</a>;
+        };
+        const IMG = ['gemini', 'grok', 'copilot']; // 사진·영상은 이미지를 다루는 곳만
+        const kr = media ? [] : list.filter((r) => r.group === 'kr');
+        const etc = list.filter((r) => r.group !== 'kr' && (!media || IMG.includes(r.id)));
+        return (
+          <div className="runs">
+            {!!kr.length && <div className="krrun"><span>국내 AI</span>{kr.map(link)}</div>}
+            {!!etc.length && <div className="krrun"><span>{kr.length ? '해외 AI' : '다른 AI'}</span>{etc.map(link)}</div>}
           </div>
-        </details>
-      )}
+        );
+      })()}
       {msg && <p className="note ok">{msg}</p>}
     </>
   );
@@ -114,7 +115,7 @@ export function FillSteps({ x }: { x: Recipe }) {
           <div className="gh"><span className="no mono">{i + 1}</span>{st[0]}</div>
           <div className="gb">
             <pre className="p">{texts[i]}</pre>
-            <AiButtons p={texts[i]} ai={[...(x.sgpt ? ['gpt'] : []), ...(x.sopen ? ['claude'] : [])]} rid={x.id} />
+            <AiButtons p={texts[i]} ai={[...(x.sgpt ? ['gpt'] : []), ...(x.sopen ? ['claude'] : [])]} rid={x.id} media={x.category === '사진' || x.category === '영상'} />
           </div>
         </div>
       ))}

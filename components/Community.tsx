@@ -9,7 +9,7 @@ import { AiButtons } from './RecipeParts';
 type Step = [string, string, string[]];
 
 // 프롬프트 단계들. 빈칸({{이름}}, [이름] 등)이 있으면 위에 입력칸을 만들어 채운 채로 열게 함
-export function PromptSteps({ steps, rid, higgsRef, example }: { steps: Step[]; rid: string; higgsRef?: string; example?: string }) {
+export function PromptSteps({ steps, rid, higgsRef, example, media }: { steps: Step[]; rid: string; higgsRef?: string; example?: string; media?: boolean }) {
   const vars = useMemo(() => {
     const all = steps.flatMap((s) => findVars(s[1]));
     return all.filter((v, i) => all.findIndex((w) => w.name === v.name) === i).slice(0, 8);
@@ -37,7 +37,7 @@ export function PromptSteps({ steps, rid, higgsRef, example }: { steps: Step[]; 
           <div className="gh"><span className="no mono">{i + 1}</span>{h}</div>
           <div className="gb">
             <pre className="p">{texts[i]}</pre>
-            <AiButtons p={texts[i]} ai={ai} rid={rid} higgsRef={i === 0 ? higgsRef : undefined} />
+            <AiButtons p={texts[i]} ai={ai} rid={rid} higgsRef={i === 0 ? higgsRef : undefined} media={media} />
             {i === 0 && example && <><b style={{ fontSize: 13, display: 'block', marginTop: 8 }}>예시 입력</b><pre className="p">{example}</pre></>}
           </div>
         </div>
