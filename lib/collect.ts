@@ -5,9 +5,9 @@ import { geminiJson } from './gem';
 
 const GH = 'https://api.github.com';
 const RAW = 'https://raw.githubusercontent.com';
-const TOPICS = ['claude-skills', 'agent-skills', 'claude-code-skills', 'claude-skill'];
+const TOPICS = ['claude-skills', 'agent-skills', 'claude-code-skills', 'claude-skill', 'agent-skill', 'skill-md', 'claude-code-plugin', 'claude-code-plugins', 'anthropic-skills', 'codex-skills'];
 export const AUTO_LIVE_STARS = 1000; // 이 이상 + 검사 통과 + 초보자 점수 0.5 이상이면 바로 공개
-const MIN_STARS = 200;
+const MIN_STARS = 100;
 
 const gh = (): Record<string, string> => {
   const h: Record<string, string> = { accept: 'application/vnd.github+json', 'user-agent': 'ttalkkak' };
@@ -20,7 +20,7 @@ type Repo = { full_name: string; stargazers_count: number; description: string |
 async function search(): Promise<Repo[]> {
   const out = new Map<string, Repo>();
   for (const t of TOPICS) {
-    const r = await fetch(`${GH}/search/repositories?q=${encodeURIComponent(`topic:${t} stars:>=${MIN_STARS} archived:false fork:false`)}&sort=stars&per_page=50`, { headers: gh(), cache: 'no-store' });
+    const r = await fetch(`${GH}/search/repositories?q=${encodeURIComponent(`topic:${t} stars:>=${MIN_STARS} archived:false fork:false`)}&sort=stars&per_page=100`, { headers: gh(), cache: 'no-store' });
     if (!r.ok) continue;
     const j = (await r.json()) as { items?: Repo[] };
     for (const it of j.items || []) out.set(it.full_name.toLowerCase(), it);
