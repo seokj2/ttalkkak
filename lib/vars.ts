@@ -13,10 +13,17 @@ const PATTERNS = [
   new RegExp(`(?<!\\[)\\[\\s*(${NAME}?)\\s*\\](?!\\])`, 'g'),
 ];
 
+// 한 줄에 그것만 있는 [제목]은 빈칸이 아니라 소제목
+const heading = (text: string, at: number, len: number) => {
+  const s = text.lastIndexOf('\n', at - 1) + 1, e = text.indexOf('\n', at + len);
+  return text.slice(s, e < 0 ? undefined : e).trim().length === len;
+};
+
 export function findVars(text: string): Var[] {
   const out: Var[] = [];
   for (const re of PATTERNS) {
     for (const m of text.matchAll(re)) {
+      if (heading(text, m.index!, m[0].length)) continue;
       const name = m[1].trim();
       if (!name || /^\d+$/.test(name)) continue;
       if (!out.some((v) => v.name === name)) out.push({ key: name, name, def: (m[2] || '').trim() });
@@ -28,9 +35,12 @@ export function findVars(text: string): Var[] {
 export function fillVars(text: string, vals: Record<string, string>) {
   let t = text;
   for (const re of PATTERNS) {
-    t = t.replace(re, (all, n: string, d?: string) => {
+    t = t.replace(re, (all: string, n: string, ...rest: unknown[]) => {
+      const i = rest.findIndex((x) => typeof x === 'number');
+      const d = i > 0 ? rest[0] : undefined, at = rest[i] as number, whole = rest[i + 1] as string;
+      if (heading(whole, at, all.length)) return all;
       const v = vals[n.trim()]?.trim();
-      return v || (d ? d.trim() : all);
+      return v || (typeof d === 'string' && d.trim() ? d.trim() : all);
     });
   }
   return t;
