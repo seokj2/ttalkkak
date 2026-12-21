@@ -25,7 +25,9 @@ export function PromptSteps({ steps, rid, higgsRef, example, media }: { steps: S
             {vars.map((x) => (
               <span key={x.name} style={{ display: 'contents' }}>
                 <label htmlFor={'v-' + x.name}>{x.name}</label>
-                <input id={'v-' + x.name} maxLength={120} placeholder={x.def || x.name} onChange={(e) => setV({ ...v, [x.name]: e.target.value })} />
+                {/원문|본문|내용|텍스트|전문|대본|기사|녹취|코드|메모|글$/.test(x.name)
+                  ? <textarea id={'v-' + x.name} rows={4} placeholder={x.def || x.name} onChange={(e) => setV({ ...v, [x.name]: e.target.value })} />
+                  : <input id={'v-' + x.name} maxLength={120} placeholder={x.def || x.name} onChange={(e) => setV({ ...v, [x.name]: e.target.value })} />}
               </span>
             ))}
           </div>

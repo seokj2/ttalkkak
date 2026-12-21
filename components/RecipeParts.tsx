@@ -115,7 +115,7 @@ export function FillSteps({ x }: { x: Recipe }) {
           <div className="gh"><span className="no mono">{i + 1}</span>{st[0]}</div>
           <div className="gb">
             <pre className="p">{texts[i]}</pre>
-            <AiButtons p={texts[i]} ai={[...(x.sgpt ? ['gpt'] : []), ...(x.sopen ? ['claude'] : [])]} rid={x.id} media={x.category === '사진' || x.category === '영상'} />
+            <AiButtons p={texts[i]} ai={[...(x.sgpt ? ['gpt'] : []), ...(x.sopen ? ['claude'] : [])]} rid={x.id} media={/사진|이미지|그림|영상|동영상|photo|image|video/i.test(x.prompt)} />
           </div>
         </div>
       ))}

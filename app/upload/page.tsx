@@ -18,6 +18,7 @@ function Upload() {
   const [prompt, setPrompt] = useState('');
   const [title, setTitle] = useState('');
   const [cat, setCat] = useState('사진');
+  const [picked, setPicked] = useState(false);
   const [ai, setAi] = useState<string[]>(['gpt']);
   const [photo, setPhoto] = useState(false);
   const [orig, setOrig] = useState(false);
@@ -84,7 +85,7 @@ function Upload() {
         kind: mode,
         title: title.trim().slice(0, 60),
         prompt: (mode === 'skill' ? tryPrompt(sk!, prompt.trim() || DEFAULT_TRY) : prompt.trim()).slice(0, 4000),
-        category: mode === 'skill' ? '스킬 소개' : cat,
+        category: mode === 'skill' ? '스킬 소개' : picked ? cat : /영상|동영상|릴스|쇼츠|video/i.test(prompt) ? '영상' : /사진|이미지|그림|photo|image/i.test(prompt) ? '사진' : '자동화',
         ai: mode === 'skill' ? ['claude', 'gpt'] : ai,
         needs_photo: mode === 'recipe' && photo,
         first_is_original: orig && medias.length > 1,
@@ -145,7 +146,7 @@ function Upload() {
           <details className="pd"><summary>더 설정하기 (선택)</summary><div style={{ padding: '0 12px 12px' }}>
             {mode === 'recipe' && <>
               <label className="f">분류</label>
-              <div className="chips">{['사진', '영상', '자동화'].map((c) => <button type="button" key={c} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}</div>
+              <div className="chips">{['사진', '영상', '자동화'].map((c) => <button type="button" key={c} aria-pressed={cat === c} onClick={() => { setCat(c); setPicked(true); }}>{c}</button>)}</div>
               <label className="f">어디서 돌렸나요</label>
               <div className="chips">
                 {Object.keys(AI_NAMES).map((k) => <button type="button" key={k} aria-pressed={ai.includes(k)} onClick={() => setAi(ai.includes(k) ? ai.filter((x) => x !== k) : [...ai, k])}>{AI_NAMES[k]}</button>)}
