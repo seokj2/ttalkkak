@@ -11,10 +11,12 @@ export const HOLD_KO: Record<Hold, string> = { SHORT: '너무 짧음', GIBBERISH
 function rules(title: string, prompt: string): Hold | null {
   const t = prompt.trim();
   if (t.length < 15) return 'SHORT';
-  const letters = t.replace(/\s/g, '');
-  if (letters.length >= 15 && new Set(letters).size / letters.length < 0.12) return 'GIBBERISH';
+  // 글자 종류가 너무 적거나(ㅋㅋㅋㅋ, asdasd), 앞부분 단어가 거의 같은 말 반복이면
+  if (new Set(t.replace(/\s/g, '')).size < 6) return 'GIBBERISH';
+  const words = t.slice(0, 600).toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length >= 10 && new Set(words).size / words.length < 0.2) return 'GIBBERISH';
   const links = (t.match(/https?:\/\//g) || []).length + (title.match(/https?:\/\//g) || []).length;
-  if (links >= 4) return 'SPAM';
+  if (links >= 4 && links * 300 > t.length) return 'SPAM'; // 짧은 글에 링크가 몰려 있을 때만
   return null;
 }
 
