@@ -31,15 +31,17 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
   const uses = r.use?.length ? r.use : meta?.use || [];
 
   const [owner, repo] = r.r.split('/');
+  const generic = !repo || /^(\.?claude|skills?|agent-?skills|claude-?skills|claude-?code-?skills|awesome-.*)$/i.test(repo);
+  const title = generic ? `${owner} 스킬 모음` : repo;
   const related = all.filter((k) => k.id !== r.id && k.cat === r.cat).sort((a, b) => stars(b) - stars(a)).slice(0, 3);
   const facts: [string, React.ReactNode][] = [
     ['GitHub 별', <span key="s" className="mono">★ {fmtStars(stars(r))}</span>],
   ];
   return (
-    <div className="wrap skp">
+    <div className="wrap skpg">
       <div className="skh">
-        <div className="skt">
-          <h1>{repo || r.r}</h1>
+        <div className="skttl">
+          <h1>{title}</h1>
           {meta?.s && <span className="grade g-s">딸깍 S</span>}
         </div>
         <p className="by">
