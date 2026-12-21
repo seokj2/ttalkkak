@@ -4,7 +4,7 @@ import { geminiJson } from './gem';
 import type { Skill } from './seed';
 
 // s: 딸깍 S 근거 — 같은 요청을 스킬 없이(before)·스킬 써서(after) 돌린 결과물
-export type SkillMeta = { not: string[]; license: string | null; pushed: string | null; at: number; s?: { task: string; before: string; after: string } };
+export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: { task: string; before: string; after: string } };
 const key = (repo: string) => 'skillmeta:' + repo.toLowerCase();
 const WEEK = 7 * 864e5;
 
@@ -16,7 +16,7 @@ export async function readMeta(repo: string): Promise<SkillMeta | null> {
   try { return (typeof data.value === 'string' ? JSON.parse(data.value) : data.value) as SkillMeta; } catch { return null; }
 }
 
-export const stale = (m: SkillMeta | null) => !m || Date.now() - m.at > WEEK;
+export const stale = (m: SkillMeta | null, hasUse = true) => !m || Date.now() - m.at > WEEK || (!hasUse && !m.use?.length);
 
 export async function buildMeta(r: Skill, old: SkillMeta | null) {
   const sb = admin();
@@ -25,7 +25,8 @@ export async function buildMeta(r: Skill, old: SkillMeta | null) {
   if (process.env.GITHUB_TOKEN) h.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   const g = await fetch(`https://api.github.com/repos/${r.r}`, { headers: h, cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null) as { license?: { spdx_id?: string } | null; pushed_at?: string } | null;
   let not = old?.not || [];
-  if (!not.length) {
+  let use = old?.use || [];
+  if (!not.length || (!r.use?.length && !use.length)) {
     const j = await geminiJson(`AI 스킬을 한국 초보자에게 소개하는 사이트 "딸깍"의 스킬 페이지에 넣을 "이럴 땐 안 맞아요" 목록을 써.
 스킬이 원래 하는 일의 범위 밖이거나, 쓰면 오히려 손해인 경우만. 과장 없이, 쉬운 한국어로, 각 35자 안쪽.
 
@@ -36,10 +37,13 @@ export async function buildMeta(r: Skill, old: SkillMeta | null) {
 들어있는 스킬: ${r.sk.map(([n, d]) => `${n}(${d})`).join(', ')}
 필요한 것: ${r.need || ''}
 
-JSON: {"not": ["...", "...", "..."]} (2~3개)`);
-    not = (Array.isArray(j?.not) ? j!.not : []).map(String).filter(Boolean).slice(0, 3);
+"이럴 때 써요"도 같이 써. 실제로 쓸 만한 상황만, 각 30자 안쪽.
+
+JSON: {"use": ["...", "...", "..."], "not": ["...", "...", "..."]} (각 2~3개)`);
+    if (!not.length) not = (Array.isArray(j?.not) ? j!.not : []).map(String).filter(Boolean).slice(0, 3);
+    if (!use.length) use = (Array.isArray(j?.use) ? j!.use : []).map(String).filter(Boolean).slice(0, 3);
   }
   const lic = g?.license?.spdx_id && g.license.spdx_id !== 'NOASSERTION' ? g.license.spdx_id : old?.license ?? null;
-  const meta: SkillMeta = { not, license: lic, pushed: g?.pushed_at || old?.pushed || null, at: Date.now(), ...(old?.s ? { s: old.s } : {}) };
+  const meta: SkillMeta = { not, use, license: lic, pushed: g?.pushed_at || old?.pushed || null, at: Date.now(), ...(old?.s ? { s: old.s } : {}) };
   await sb.from('site_settings').upsert({ key: key(r.r), value: meta }, { onConflict: 'key' });
 }

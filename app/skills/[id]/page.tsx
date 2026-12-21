@@ -25,11 +25,12 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
   const r = all.find((s) => s.id === id);
   if (!r) notFound();
   const [list, sd, c, meta] = await Promise.all([allRecipes(), starData(), counts(), readMeta(r.r)]);
-  if (stale(meta)) after(() => buildMeta(r, meta));
+  if (stale(meta, !!r.use?.length)) after(() => buildMeta(r, meta));
   const intros = list.filter((x) => x.skills.includes(r.id))
     .sort((a, b) => (c.ddk[b.id] || 0) - (c.ddk[a.id] || 0) || b.createdAt - a.createdAt);
   const names = await profileNames(intros.map((x) => x.author));
   const stars = (k: { r: string; st: number }) => sd.stars[k.r] ?? k.st;
+  const uses = r.use?.length ? r.use : meta?.use || [];
   const picked = SEED.some((s) => s.r.toLowerCase() === r.r.toLowerCase());
   const grade = meta?.s ? { k: 's', t: '딸깍 S', d: '딸깍이 직접 써봤어요' } : picked ? { k: 'a', t: '딸깍 선정', d: '딸깍이 골랐어요' } : { k: 'b', t: '자동 검사 통과', d: '직접 써보지는 않았어요' };
   const [owner, repo] = r.r.split('/');
@@ -68,9 +69,9 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
             </section>
           )}
 
-          {(!!r.use?.length || !!meta?.not.length) && (
+          {(!!uses.length || !!meta?.not.length) && (
             <section className="fit">
-              {!!r.use?.length && <div><h2>이럴 때 써요</h2><ul className="yes">{r.use.map((u) => <li key={u}>{u}</li>)}</ul></div>}
+              {!!uses.length && <div><h2>이럴 때 써요</h2><ul className="yes">{uses.map((u) => <li key={u}>{u}</li>)}</ul></div>}
               {!!meta?.not.length && <div><h2>이럴 땐 안 맞아요</h2><ul className="no">{meta.not.map((u) => <li key={u}>{u}</li>)}</ul></div>}
             </section>
           )}
