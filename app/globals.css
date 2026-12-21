@@ -894,3 +894,30 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .relg small{margin-top:auto;padding-top:8px;color:var(--mute)}
 @media(max-width:860px){.skgrid{grid-template-columns:minmax(0,1fr);gap:0}.skside{position:static;margin-top:36px}.relg{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.vs2{grid-template-columns:minmax(0,1fr)}.skl{grid-template-columns:minmax(0,1fr)}}
+
+/* 관리자 스킬 검증 */
+.evrun{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.evrun input{flex:1;min-width:220px;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--bd);background:var(--bg);color:var(--ink)}
+.evr{border:1px solid var(--bd);background:var(--bg);padding:14px;margin-bottom:14px}
+.evh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.evh small{color:var(--mute);width:100%}
+.evs{font-size:12px;font-weight:800;padding:2px 8px;border:1px solid var(--bd)}
+.evs.s-approved{background:var(--key);color:var(--on);border-color:transparent}
+.evs.s-failed{color:var(--rk)}
+.evw{font-size:13px}
+.evt{color:var(--mute);font-size:13px;margin:8px 0}
+.evg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.evg h4{margin:0 0 6px;font-size:14px}
+.evimg{display:grid;grid-template-columns:3fr 1fr;gap:6px;align-items:start}
+.evimg img{width:100%;display:block;border:1px solid var(--bd)}
+.evimg img.m{max-height:360px;object-fit:cover;object-position:top}
+.evg .mono{display:block;font-size:12px;color:var(--mute);margin-top:6px}
+.evtx{max-height:260px;overflow:auto;font-size:12px}
+.evrs{margin:10px 0;padding-left:18px;font-size:13px}
+@media(max-width:700px){.evg{grid-template-columns:minmax(0,1fr)}}
+.vstx{max-height:320px;overflow:auto;font-size:13px;margin:0}
+.vsr{margin:14px 0 0;padding-left:18px;color:var(--ink);font-size:14px;display:grid;gap:4px}
+.vsu{border-collapse:collapse;margin-top:14px;font-size:14px;min-width:300px}
+.vsu th,.vsu td{border-bottom:1px solid var(--bd);padding:8px 14px 8px 0;text-align:left}
+.vsu td{font-variant-numeric:tabular-nums}
+.vsu thead th{color:var(--mute);font-weight:400;font-size:13px}

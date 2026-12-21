@@ -19,6 +19,8 @@ const ago = (iso: string | null) => {
   return d < 1 ? '오늘' : d < 30 ? `${d}일 전` : d < 365 ? `${Math.floor(d / 30)}달 전` : `${Math.floor(d / 365)}년 전`;
 };
 
+const tok = (u: { in: number; out: number }) => `${Math.round((u.in + u.out) / 1000).toLocaleString('ko-KR')}k`;
+
 export default async function SkillPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const all = await allSkills();
@@ -59,13 +61,27 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
           {meta?.s && (
             <section>
               <h2>스킬 없이 vs 스킬 써서</h2>
-              <p className="task">{meta.s.task}</p>
-              <div className="vs2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <figure><img src={meta.s.before} alt="" /><figcaption>스킬 없이</figcaption></figure>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <figure><img src={meta.s.after} alt="" /><figcaption>스킬 써서</figcaption></figure>
-              </div>
+              <p className="task">같은 요청: {meta.s.task}</p>
+              {meta.s.before ? (
+                <div className="vs2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <figure><img src={meta.s.before} alt="" /><figcaption>스킬 없이</figcaption></figure>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <figure><img src={meta.s.after} alt="" /><figcaption>스킬 써서</figcaption></figure>
+                </div>
+              ) : (
+                <div className="vs2">
+                  <figure><pre className="p vstx">{meta.s.beforeText}</pre><figcaption>스킬 없이</figcaption></figure>
+                  <figure><pre className="p vstx">{meta.s.afterText}</pre><figcaption>스킬 써서</figcaption></figure>
+                </div>
+              )}
+              {!!meta.s.judge?.reasons?.length && <ul className="vsr">{meta.s.judge.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
+              {meta.s.usage?.plain && meta.s.usage?.skill && (
+                <div className="scroll"><table className="vsu"><thead><tr><th></th><th>스킬 없이</th><th>스킬 써서</th></tr></thead><tbody>
+                  <tr><th>쓴 토큰</th><td>{tok(meta.s.usage.plain)}</td><td>{tok(meta.s.usage.skill)}</td></tr>
+                  <tr><th>걸린 시간</th><td>{Math.round(meta.s.usage.plain.ms / 60000)}분</td><td>{Math.round(meta.s.usage.skill.ms / 60000)}분</td></tr>
+                </tbody></table></div>
+              )}
             </section>
           )}
 

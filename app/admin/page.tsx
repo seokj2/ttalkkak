@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useMe } from '@/lib/useMe';
 import AdminSkills from '@/components/AdminSkills';
 import AdminVerify from '@/components/AdminVerify';
+import AdminEvals from '@/components/AdminEvals';
 import AdminHold from '@/components/AdminHold';
 
 type Row = { id: number; at: string; who: string; kind: 'reel' | 'text' | 'hint' | 'human'; result: string; summary: string; reason: string; err: string };
@@ -18,7 +19,7 @@ export default function Page() {
 function Admin() {
   const me = useMe();
   const sp = useSearchParams();
-  const [tab, setTab] = useState<'dm' | 'skill' | 'verify' | 'hold'>((['skill', 'verify', 'hold'].includes(sp.get('tab') || '') ? sp.get('tab') : 'dm') as 'dm' | 'skill' | 'verify' | 'hold');
+  const [tab, setTab] = useState<'dm' | 'skill' | 'verify' | 'hold' | 'eval'>((['skill', 'verify', 'hold', 'eval'].includes(sp.get('tab') || '') ? sp.get('tab') : 'dm') as 'dm' | 'skill' | 'verify' | 'hold' | 'eval');
   const [rows, setRows] = useState<Row[] | null>(null);
   const [all, setAll] = useState(false);
   const load = () => {
@@ -37,8 +38,9 @@ function Admin() {
         <button role="tab" aria-selected={tab === 'verify'} onClick={() => setTab('verify')}>릴스 검증</button>
         <button role="tab" aria-selected={tab === 'skill'} onClick={() => setTab('skill')}>스킬</button>
         <button role="tab" aria-selected={tab === 'hold'} onClick={() => setTab('hold')}>검토 대기</button>
+        <button role="tab" aria-selected={tab === 'eval'} onClick={() => setTab('eval')}>스킬 검증</button>
       </div>
-      {tab === 'hold' ? <section className="mod"><div className="b"><AdminHold /></div></section> : tab === 'verify' ? <AdminVerify /> : tab === 'skill' ? (
+      {tab === 'eval' ? <section className="mod"><div className="b"><AdminEvals /></div></section> : tab === 'hold' ? <section className="mod"><div className="b"><AdminHold /></div></section> : tab === 'verify' ? <AdminVerify /> : tab === 'skill' ? (
         <section className="mod"><div className="b"><AdminSkills focus={sp.get('r') || undefined} /></div></section>
       ) : (
       <section className="mod">

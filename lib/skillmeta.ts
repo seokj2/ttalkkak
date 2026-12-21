@@ -4,7 +4,9 @@ import { geminiJson } from './gem';
 import type { Skill } from './seed';
 
 // s: 딸깍 S 근거 — 같은 요청을 스킬 없이(before)·스킬 써서(after) 돌린 결과물
-export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: { task: string; before: string; after: string } };
+export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: SkillS };
+type Use = { in: number; out: number; cost: number; turns: number; ms: number };
+export type SkillS = { task: string; kind?: string; before: string; after: string; beforeM?: string; afterM?: string; beforeText?: string; afterText?: string; usage?: { plain?: Use; skill?: Use }; judge?: { winner?: string; plain?: number; skill?: number; reasons?: string[] }; evalId?: string };
 const key = (repo: string) => 'skillmeta:' + repo.toLowerCase();
 const WEEK = 7 * 864e5;
 
