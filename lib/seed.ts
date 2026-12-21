@@ -100,7 +100,15 @@ export const OFFICIAL: Recipe[] = (seed.recipes as unknown as SeedRecipe[]).map(
   go: r.go,
 }));
 
-export const CATS = ['전체', '사진', '영상', '자동화', '스킬 소개'];
+export const CATS = ['전체', '사진', '영상', '글·업무', '자동화', '스킬 소개'];
+
+// 올릴 때 분류를 안 골랐으면 프롬프트 내용으로 정함
+export function guessCat(p: string) {
+  if (/영상|동영상|릴스|쇼츠|video/i.test(p)) return '영상';
+  if (/사진|이미지|그림|photo|image/i.test(p)) return '사진';
+  if (/자동|설치|연결|MCP|Claude Code|클로드 코드|노션|Notion|터미널|매일|스케줄|크롤링|봇/i.test(p)) return '자동화';
+  return '글·업무';
+}
 export const SKILL_CATS = ['전체', '영상·이미지', '디자인', '마케팅·SNS', '글쓰기·문서', '공부·연구', '일·창업·취업', '개발', '스킬 모음집'];
 export const AI_NAMES: Record<string, string> = { gpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', higgsfield: 'Higgsfield' };
 
