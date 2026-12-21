@@ -35,7 +35,7 @@ jobs:
           for r in ${{ github.event.inputs.repos }}; do
             repo=$(echo "$r" | cut -d/ -f1-2); sub=$(echo "$r" | cut -d/ -f3-)
             dir="src/$(echo "$repo" | tr / _)"
-            git clone -q --depth 1 "https://github.com/$repo.git" "$dir"
+            [ -d "$dir" ] || git clone -q --depth 1 "https://github.com/$repo.git" "$dir"
             targets="$targets $dir${sub:+/$sub}"
           done
           for t in $targets; do
