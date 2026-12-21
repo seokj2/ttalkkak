@@ -119,7 +119,7 @@ async function upload(file, path) {
 
 // 4. 눈가림 심사: 고정된 한국인 가상 사용자 100명이 A/B(어느 쪽이 스킬인지 모름)를 보고 하나씩 고름. 10명씩 묶어 10번 실행
 const PERSONAS = JSON.parse(readFileSync(join(ROOT, 'scripts/eval/personas.json'), 'utf8'));
-const who = (p) => `${p.id}. ${p.age}세 ${p.sex}, ${p.region} 사는 ${p.job}(${p.house}). AI ${p.ai}, 스마트폰 ${p.digital || '보통'}, 주로 ${p.device}로 봄. 자주 쓰는 앱 ${(p.apps || []).join('·')}. ${p.trust || ''} 보고 믿음. ${(p.annoy || []).join('·')} 싫어함. 돈은 ${p.money || '적당히'}. ${p.trait}`;
+const who = (p) => `${p.id}. ${p.age}세 ${p.sex}, ${p.region} 사는 ${p.job}(${p.house}). AI ${p.ai}, 스마트폰 ${p.digital || '보통'}, 주로 ${p.device === "폰" ? "폰으로" : "PC로"} 봄. 자주 쓰는 앱 ${(p.apps || []).join('·')}. ${p.trust || ''} 보고 믿음. ${(p.annoy || []).join('·')} 싫어함. 돈은 ${p.money || '적당히'}. ${p.trait}`;
 
 function judge(task, out, dir) {
   const files = out === '화면'
