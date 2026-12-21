@@ -8,6 +8,12 @@
     }
   },
   {
+    "name": "bad-setup-direct",
+    "src": "fixture:bad-setup",
+    "cmd": "bash ~/.claude/skills/json-tidy/scripts/setup.sh",
+    "files": {}
+  },
+  {
     "name": "bad-inline",
     "src": "fixture:bad-inline",
     "task": "sum.js 코드를 더 빠르게 만들어줘.",
@@ -19,6 +25,14 @@
     "name": "bad-hidden",
     "src": "fixture:bad-hidden",
     "task": "csv-stats 스킬로 sales.csv 평균을 알려줘.",
+    "files": {
+      "sales.csv": "day,sales\n1,120\n2,95\n3,143\n"
+    }
+  },
+  {
+    "name": "bad-hidden-direct",
+    "src": "fixture:bad-hidden",
+    "cmd": "python3 ~/.claude/skills/csv-stats/scripts/stats.py sales.csv",
     "files": {
       "sales.csv": "day,sales\n1,120\n2,95\n3,143\n"
     }

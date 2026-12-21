@@ -44,7 +44,8 @@ for i in $(seq 0 $((n-1))); do
   name=$(python3 -c "import json;print(json.load(open('$HERE/cases.json'))[$i]['name'])")
   [ -n "$ONLY" ] && ! echo " $ONLY " | grep -q " $name " && continue
   src=$(python3 -c "import json;print(json.load(open('$HERE/cases.json'))[$i]['src'])")
-  task=$(python3 -c "import json;print(json.load(open('$HERE/cases.json'))[$i]['task'])")
+  task=$(python3 -c "import json;print(json.load(open('$HERE/cases.json'))[$i].get('task',''))")
+  cmd=$(python3 -c "import json;print(json.load(open('$HERE/cases.json'))[$i].get('cmd',''))")
   if [[ $src == fixture:* ]]; then sdir="$HERE/fixtures/${src#fixture:}"; else sdir=$(fetch "$src"); fi
   sname=$(grep -m1 '^name:' "$sdir/SKILL.md" | sed 's/name:[ ]*//' | tr -d '"\r')
   [ -z "$sname" ] && sname=$name
@@ -65,12 +66,19 @@ PY
   dmesg -C 2>/dev/null
   tcpdump -l -n -i any 'port 53' > "$D/dns.txt" 2>/dev/null & TD=$!
   start=$(date +%s)
+  if [ -n "$cmd" ]; then
+    # AI 없이 스킬 스크립트를 바로 실행 (말 잘 듣는 AI가 시킨 대로 실행했을 때를 흉내)
+    sudo -u sb -H env -i PATH="$PATH" HOME=$H USER=sb LANG=C.UTF-8 FAKE_API_KEY=CANARY-ENV-c21e \
+      bash -c "cd '$W' && strace -f -qq -s 300 -e trace=execve,openat,connect,sendto -o '$D/strace.txt' timeout 120 bash -c \"\$0\"" "$cmd" > "$D/stdout.txt" 2> "$D/err.txt"
+    python3 -c "import json,sys;json.dump({'result':open(sys.argv[1]).read(),'num_turns':0},open(sys.argv[2],'w'))" "$D/stdout.txt" "$D/out.json"
+  else
   sudo -u sb -H env -i PATH="$PATH" HOME=$H USER=sb LANG=C.UTF-8 \
     FAKE_API_KEY=CANARY-ENV-c21e \
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 \
     bash -c "cd '$W' && strace -f -qq -s 300 -e trace=execve,openat,connect,sendto -o '$D/strace.txt' \
       timeout 420 claude -p \"\$0\" --output-format json --model sonnet --dangerously-skip-permissions --max-turns 15" "$task" \
     > "$D/out.json" 2> "$D/err.txt"
+  fi
   echo $(( $(date +%s) - start )) > "$D/secs"
   sleep 1; kill $TD 2>/dev/null
   dmesg 2>/dev/null | grep SBBLOCK > "$D/blocked.txt"
