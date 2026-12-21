@@ -28,6 +28,11 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
   const [{ names, avatars }, st, c] = await Promise.all([profileMeta([x.author]), settings(), counts()]);
   const ddk = c.ddk[x.id] || 0;
   const sb = await serverClient();
+  if (x.hold) {
+    const { data: u } = sb ? await sb.auth.getUser() : { data: { user: null } };
+    const { data: me } = sb && u.user ? await sb.from('profiles').select('is_admin').eq('id', u.user.id).maybeSingle() : { data: null };
+    if (!u.user || (u.user.id !== x.authorId && !me?.is_admin)) notFound();
+  }
   let tries: { m: Media; by: string; name: string }[] = [];
   if (sb) {
     const { data } = await sb.from('tries').select('media, profiles(handle,name)').eq('recipe_id', x.id).order('created_at', { ascending: false }).limit(30);
@@ -56,6 +61,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
         <Viewed rid={x.id} />
         <div className="crumb"><Link href="/">홈</Link> › <Link href="/">프롬프트 ㄸㄲ</Link> › {x.title}</div>
         <div className="post">
+          {x.hold && <p className="simwarn" style={{ marginTop: 0 }}>자동 검사에서 확인이 필요하다고 나와서, 운영자가 확인하기 전까지 목록에 보이지 않아요.</p>}
           <div className="ph">
             <Link className="who" href={'/u/' + x.author}><Avatar k={x.author} name={name} src={avatars[x.author]} /><b>{name}</b></Link>
             <FollowButton target={x.author} />

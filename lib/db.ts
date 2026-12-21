@@ -5,7 +5,7 @@ import { allSkills } from './skills';
 type Row = {
   id: string; author: string; kind: 'recipe' | 'skill'; title: string; prompt: string; category: string; ai: string[];
   needs_photo: boolean; first_is_original: boolean; skill_id: string | null; ref_link: string | null; medias: Media[]; fixes?: unknown;
-  created_at: string; profiles?: { handle: string } | null;
+  created_at: string; profiles?: { handle: string } | null; hold?: string | null; hold_note?: string | null;
 };
 
 const STORE = (process.env.NEXT_PUBLIC_SUPABASE_URL || '') + '/storage/v1/object/public/media/';
@@ -34,6 +34,8 @@ export function fromRow(r: Row): Recipe {
     fixes: (Array.isArray(r.fixes) ? r.fixes : [])
       .filter((f): f is [string, string] => Array.isArray(f) && typeof f[0] === 'string' && typeof f[1] === 'string')
       .slice(0, 12),
+    hold: r.hold || undefined,
+    holdNote: r.hold_note || undefined,
   };
 }
 
@@ -43,7 +45,7 @@ export async function allRecipes(): Promise<Recipe[]> {
   const sb = await serverClient();
   let user: Recipe[] = [];
   if (sb) {
-    const { data } = await sb.from('recipes').select(SELECT).order('created_at', { ascending: false }).limit(300);
+    const { data } = await sb.from('recipes').select(SELECT).is('hold', null).order('created_at', { ascending: false }).limit(300);
     user = (data as Row[] | null)?.map(fromRow) || [];
   }
   return [...user, ...OFFICIAL];

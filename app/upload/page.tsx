@@ -28,6 +28,7 @@ function Upload() {
   const [SKILLS, setSkills] = useState<Skill[]>(SEED_SKILLS);
   const [polishing, setPolishing] = useState(false);
   const [before, setBefore] = useState('');
+  const [refs, setRefs] = useState<{ id: string; title: string }[]>([]);
   const [similar, setSimilar] = useState<{ id: string; title: string } | null>(null);
   const checkSimilar = async () => {
     const t = prompt.trim();
@@ -43,7 +44,7 @@ function Upload() {
     setPolishing(true); setMsg('');
     const r = await fetch('/api/improve', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) }).then((x) => x.json()).catch(() => null);
     setPolishing(false);
-    if (r?.ok) { setBefore(prompt); setPrompt(r.prompt); } else setMsg(r?.error || '지금은 다듬을 수 없어요.');
+    if (r?.ok) { setBefore(prompt); setPrompt(r.prompt); setRefs(r.refs || []); } else setMsg(r?.error || '지금은 다듬을 수 없어요.');
   };
   useEffect(() => { fetch('/api/skills').then((r) => r.json()).then((j) => j.list?.length && setSkills(j.list)).catch(() => {}); }, []);
 
@@ -93,6 +94,8 @@ function Upload() {
       };
       const { data, error } = await browserClient()!.from('recipes').insert(row).select('id').single();
       if (error) throw error;
+      setMsg('확인하는 중…');
+      await fetch('/api/quality', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: data.id }) }).catch(() => null);
       router.push('/r/' + data.id);
     } catch {
       setMsg('올리지 못했어요. 다시 시도해 주세요.');
@@ -127,8 +130,9 @@ function Upload() {
             <textarea id="shp" value={prompt} onChange={(e) => setPrompt(e.target.value)} onBlur={checkSimilar} maxLength={4000} placeholder="잘 나왔던 프롬프트를 그대로 붙여넣으세요" />
             <div className="acts" style={{ marginTop: 6 }}>
               <button type="button" onClick={polish} disabled={polishing || prompt.trim().length < 10}>{polishing ? '다듬는 중…' : 'AI로 다듬기'}</button>
-              {before && <button type="button" onClick={() => { setPrompt(before); setBefore(''); }}>되돌리기</button>}
+              {before && <button type="button" onClick={() => { setPrompt(before); setBefore(''); setRefs([]); }}>되돌리기</button>}
             </div>
+            {before && !!refs.length && <p className="note">참고한 딸깍 ㄸㄲ: {refs.map((r, i) => <span key={r.id}>{i ? ', ' : ''}<Link href={'/r/' + r.id} target="_blank">{r.title}</Link></span>)}</p>}
             {similar && <p className="simwarn">비슷한 ㄸㄲ이 이미 있어요: <Link href={'/r/' + similar.id} target="_blank">{similar.title}</Link></p>}
           </> : <>
             <label className="f" htmlFor="shp2">이 스킬로 뭘 할 수 있나요 <span style={{ fontWeight: 400, color: 'var(--mute)' }}>선택</span></label>

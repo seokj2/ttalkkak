@@ -13,7 +13,7 @@ async function all(): Promise<R[]> {
   const out: R[] = OFFICIAL.map((r) => ({ id: r.id, title: r.title, category: r.category, prompt: r.prompt, medias: r.medias }));
   const sb = admin();
   if (sb) {
-    const { data } = await sb.from('recipes').select('id,title,category,prompt,medias').order('created_at', { ascending: false }).limit(300);
+    const { data } = await sb.from('recipes').select('id,title,category,prompt,medias').is('hold', null).order('created_at', { ascending: false }).limit(300);
     for (const r of (data as R[] | null) || []) out.push({ ...r, medias: Array.isArray(r.medias) ? r.medias : [] });
   }
   return out;

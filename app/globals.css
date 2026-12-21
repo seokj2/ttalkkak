@@ -827,3 +827,6 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .cats a+a::before{content:"";position:absolute;left:0;top:9px;height:11px;border-left:1px solid var(--bd)}
 .cats a:first-child{padding-left:0}
 .cats a.cur{color:var(--rk);font-weight:800}
+.holdr{border-top:1px solid var(--bd);padding:14px 0}
+.holdr:first-child{border-top:0;padding-top:0}
+.holdh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

@@ -57,7 +57,7 @@ export async function candidates(): Promise<Cand[]> {
   const out: Cand[] = OFFICIAL.map((r) => ({ id: r.id, title: r.title, category: r.category, prompt: r.prompt }));
   const sb = admin();
   if (sb) {
-    const { data } = await sb.from('recipes').select('id,title,category,prompt').order('created_at', { ascending: false }).limit(300);
+    const { data } = await sb.from('recipes').select('id,title,category,prompt').is('hold', null).order('created_at', { ascending: false }).limit(300);
     for (const r of (data as Cand[] | null) || []) out.push(r);
     const { data: oc } = await sb.from('ttkk_outcomes').select('id,outcome');
     const map = Object.fromEntries(((oc as { id: string; outcome: string }[] | null) || []).map((x) => [x.id, x.outcome]));

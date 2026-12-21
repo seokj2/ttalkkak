@@ -2,6 +2,8 @@
 import { NextResponse } from 'next/server';
 import { serverClient } from '@/lib/supabase';
 import { claude } from '@/lib/claude';
+import { OFFICIAL } from '@/lib/seed';
+import { similarity } from '@/lib/vars';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -30,7 +32,10 @@ export async function POST(req: Request) {
   const p = String(b.prompt || '').trim().slice(0, 4000);
   if (p.length < 10) return NextResponse.json({ ok: false, error: '프롬프트를 조금 더 적어주세요.' }, { status: 400 });
   used.set(uid, { day, n: n + 1 });
-  const r = await claude(`다듬을 프롬프트:\n<prompt>\n${p}\n</prompt>`, { model: 'claude-sonnet-5-5', max: 3000, system: SYSTEM });
+  // 딸깍이 직접 써보고 올린 공식 ㄸㄲ 중 비슷한 것을 참고 자료로 (prompts.chat의 inspirations 방식)
+  const refs = OFFICIAL.filter((x) => x.prompt).map((x) => ({ x, s: similarity(p, x.prompt) })).filter((r) => r.s >= 0.08).sort((a, b) => b.s - a.s).slice(0, 2);
+  const ctx = refs.length ? '\n\n참고: 딸깍이 직접 써보고 검증한 비슷한 프롬프트예요. 구조와 기준을 쓰는 방식만 참고하고 내용은 베끼지 마.\n' + refs.map((r) => `<ref title="${r.x.title}">\n${r.x.prompt.slice(0, 1500)}\n</ref>`).join('\n') : '';
+  const r = await claude(`다듬을 프롬프트:\n<prompt>\n${p}\n</prompt>${ctx}`, { model: 'claude-sonnet-5-5', max: 3000, system: SYSTEM });
   if (!r.ok) return NextResponse.json({ ok: false, error: '지금은 다듬을 수 없어요.' }, { status: 503 });
-  return NextResponse.json({ ok: true, prompt: r.text.replace(/^<prompt>\s*|\s*<\/prompt>$/g, '').trim().slice(0, 4000) });
+  return NextResponse.json({ ok: true, refs: refs.map((r) => ({ id: r.x.id, title: r.x.title })), prompt: r.text.replace(/^<prompt>\s*|\s*<\/prompt>$/g, '').trim().slice(0, 4000) });
 }

@@ -6,6 +6,7 @@ export type Step = [string, string];
 export type Prep = [string, string, [string, string][]];
 
 export type Recipe = {
+  hold?: string; holdNote?: string;
   id: string;
   title: string;
   category: string;

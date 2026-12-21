@@ -1,6 +1,7 @@
 // 딸깍 Claude 연결 (MCP, Streamable HTTP, 상태 없이 JSON 응답)
 // Claude가 크리에이터 대신 프롬프트를 찾고, 올리고, 고치고, 숫자를 볼 수 있어요.
 import { SITE } from '@/lib/site';
+import { HOLD_KO, screen } from '@/lib/quality';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { OFFICIAL, findSkills, installCmd, tryPrompt } from '@/lib/seed';
 
@@ -159,7 +160,9 @@ async function call(name: string, a: Args, c: Ctx) {
       needs_photo: a.needs_photo === true, fixes: fixesOf(a.fixes), ref_link: ref || null, medias: [],
     }).select('id').single();
     if (error || !data) return fail('올리지 못했어요: ' + (error?.message || ''));
+    const q = await screen(String(data.id)).catch(() => null);
     return text({
+      ...(q?.hold ? { review: '자동 검사에 걸려 운영자 검토 전까지 목록에 보이지 않아요: ' + HOLD_KO[q.hold] } : {}),
       id: data.id, url: url(data.id), upload_url: `${c.base}/r/${data.id}/media`,
       next: '결과 사진·영상은 upload_url 에서 올려야 피드에 썸네일이 떠요. 사용자에게 링크를 안내하세요.',
       note: ref ? '추천 링크가 들어 있어 결과물을 올리기 전까지 추천 링크 버튼은 보이지 않아요.' : undefined,
@@ -179,6 +182,7 @@ async function call(name: string, a: Args, c: Ctx) {
     const { data, error } = await c.sb.from('recipes').update(patch).eq('id', id).eq('author', c.uid).select('id');
     if (error) return fail('고치지 못했어요: ' + error.message);
     if (!data?.length) return fail('내가 올린 프롬프트만 고칠 수 있어요.');
+    if (patch.prompt !== undefined || patch.title !== undefined) await screen(id).catch(() => null);
     return text({ id, url: url(id), updated: Object.keys(patch) });
   }
   if (name === 'get_upload_link') {
