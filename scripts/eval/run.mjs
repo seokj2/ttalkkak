@@ -17,7 +17,8 @@ const RUN_URL = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${
 const rest = async (path, init = {}) => {
   const r = await fetch(`${SB}/rest/v1/${path}`, { ...init, headers: { ...H, 'content-type': 'application/json', ...(init.headers || {}) } });
   if (!r.ok) throw new Error(`${path} ${r.status} ${await r.text()}`);
-  return r.status === 204 ? null : r.json();
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
 };
 
 // 1. 어떤 스킬을 볼지 정하기
@@ -69,7 +70,8 @@ function claude(cwd, prompt, maxTurns = 80) {
     cwd, encoding: 'utf8', timeout: 25 * 60 * 1000, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, ANTHROPIC_API_KEY: '' },
   });
   let j = {};
-  try { j = JSON.parse(r.stdout); } catch { console.error(r.stdout?.slice(-2000), r.stderr?.slice(-2000)); }
+  try { j = JSON.parse(r.stdout); } catch { console.error('claude 출력 읽기 실패', r.status, r.error?.message, r.stdout?.slice(-1500), r.stderr?.slice(-1500)); }
+  console.log(`claude 실행 끝 (${cwd.split('/').pop()}): 종료코드 ${r.status}, ${Math.round((Date.now() - t) / 1000)}초, 턴 ${j.num_turns ?? '-'}, 오류 ${j.is_error ? String(j.result || '').slice(0, 300) : '없음'}`);
   const u = j.usage || {};
   return {
     text: String(j.result || ''),
@@ -175,6 +177,7 @@ async function main() {
     }
   }
 
+  console.log('결과 파일:', 'plain', readdirSync(plainDir).join(','), '/ skill', readdirSync(skillDir).filter((f) => f !== '.claude').join(','));
   if (row.plain.missing || row.skill.missing) {
     row.status = 'failed';
     row.note = '결과 파일이 안 나온 쪽이 있어요';
