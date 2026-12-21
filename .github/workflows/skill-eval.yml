@@ -1,4 +1,4 @@
-# 스킬 자동 검증. 관리자 화면의 "검증 돌리기" 버튼, GitHub Actions 화면, 또는 매주 월요일 새벽에 실행.
+# 스킬 자동 검증. 관리자 화면의 "검증 돌리기" 버튼이나 GitHub Actions 화면에서 실행.
 name: skill-eval
 on:
   workflow_dispatch:
@@ -15,8 +15,6 @@ on:
         description: '모델 (sonnet 또는 opus)'
         required: false
         default: 'sonnet'
-  schedule:
-    - cron: '0 18 * * 0' # 월요일 03:00 KST
 concurrency:
   group: skill-eval
   cancel-in-progress: false
