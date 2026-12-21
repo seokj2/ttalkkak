@@ -63,6 +63,10 @@ jobs:
           c = Counter((i.get('severity'), i.get('pattern')) for i in d.get('issues', []))
           for (sev, pat), n in c.most_common(8):
               print(f"   {sev} {pat} x{n}")
+          for i in d.get('issues', []):
+              if i.get('severity') in ('CRITICAL', 'HIGH'):
+                  loc = i.get('location') or {}
+                  print("   >>", json.dumps({k: i.get(k) for k in ('severity','category','pattern','file','line','evidence','description','explanation','remediation') if i.get(k)} | ({'loc': loc} if loc else {}), ensure_ascii=False)[:900])
           PY
             tail -c 400 "reports/$name.err"
           done
