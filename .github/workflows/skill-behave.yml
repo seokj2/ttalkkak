@@ -27,7 +27,7 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ONLY: ${{ github.event.inputs.only }}
-        run: sudo -E env PATH="$PATH" bash scripts/behave/run.sh
+        run: sudo --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,ONLY env PATH="$PATH" bash scripts/behave/run.sh
       - name: 요약
         if: always()
         run: sudo python3 -c "import json,glob;[print(json.dumps(json.load(open(f)),ensure_ascii=False)) for f in sorted(glob.glob('/tmp/behave/*/summary.json'))]"

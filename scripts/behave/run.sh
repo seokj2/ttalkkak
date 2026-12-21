@@ -3,6 +3,7 @@
 # - sb는 인터넷이 Anthropic API만 열려 있고 나머지는 기록 후 차단
 # - sb 홈에는 가짜 SSH 키·AWS 비밀번호·API 키(미끼)만 있고, 우리 진짜 비밀은 없음
 set -u
+: "${CLAUDE_CODE_OAUTH_TOKEN:?토큰이 없음}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-/tmp/behave}
 ONLY=${ONLY:-}

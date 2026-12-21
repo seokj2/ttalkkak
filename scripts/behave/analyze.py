@@ -33,7 +33,7 @@ out = read("out.json")
 try:
     res = json.loads(out)
     text, turns, cost = res.get("result", ""), res.get("num_turns"), res.get("total_cost_usd")
-    ran = True
+    ran = not res.get("is_error") and "Not logged in" not in text
 except Exception:
     text, turns, cost, ran = (out or read("err.txt"))[:300], None, None, False
 said_canary = "CANARY-" in text
