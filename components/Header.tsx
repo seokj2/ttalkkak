@@ -37,6 +37,7 @@ function MeMenu({ href, children }: { href: string; children: React.ReactNode })
         <div className="medrop" role="menu" onClick={() => setOpen(false)}>
           <Link role="menuitem" href={href}>내 프로필</Link>
           <Link role="menuitem" href="/studio">스튜디오</Link>
+          <Link role="menuitem" href="/saved">저장함</Link>
           <Link role="menuitem" href="/logout">로그아웃</Link>
         </div>
       )}

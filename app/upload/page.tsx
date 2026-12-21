@@ -6,6 +6,7 @@ import { browserClient } from '@/lib/supabase';
 import { AI_NAMES, DEFAULT_TRY, SKILLS as SEED_SKILLS, tryPrompt, type Skill } from '@/lib/seed';
 import { useMe } from '@/lib/useMe';
 import { MEDIA_OK, uploadFile } from '@/components/RecipeParts';
+import { similarity } from '@/lib/vars';
 
 function Upload() {
   const sp = useSearchParams();
@@ -25,6 +26,25 @@ function Upload() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [SKILLS, setSkills] = useState<Skill[]>(SEED_SKILLS);
+  const [polishing, setPolishing] = useState(false);
+  const [before, setBefore] = useState('');
+  const [similar, setSimilar] = useState<{ id: string; title: string } | null>(null);
+  const checkSimilar = async () => {
+    const t = prompt.trim();
+    if (t.length < 30) { setSimilar(null); return; }
+    const sb = browserClient();
+    if (!sb) return;
+    const { data } = await sb.from('recipes').select('id,title,prompt').order('created_at', { ascending: false }).limit(500);
+    const hit = (data || []).map((r: { id: string; title: string; prompt: string }) => ({ ...r, s: similarity(t, r.prompt) })).sort((a, b) => b.s - a.s)[0];
+    setSimilar(hit && hit.s >= 0.6 ? { id: hit.id, title: hit.title } : null);
+  };
+  const polish = async () => {
+    if (prompt.trim().length < 10 || polishing) return;
+    setPolishing(true); setMsg('');
+    const r = await fetch('/api/improve', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) }).then((x) => x.json()).catch(() => null);
+    setPolishing(false);
+    if (r?.ok) { setBefore(prompt); setPrompt(r.prompt); } else setMsg(r?.error || '지금은 다듬을 수 없어요.');
+  };
   useEffect(() => { fetch('/api/skills').then((r) => r.json()).then((j) => j.list?.length && setSkills(j.list)).catch(() => {}); }, []);
 
   useEffect(() => { if (me === null) router.replace('/login?next=' + encodeURIComponent('/upload')); }, [me, router]);
@@ -104,7 +124,12 @@ function Upload() {
 
           {mode === 'recipe' ? <>
             <label className="f" htmlFor="shp">프롬프트</label>
-            <textarea id="shp" value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={4000} placeholder="잘 나왔던 프롬프트를 그대로 붙여넣으세요" />
+            <textarea id="shp" value={prompt} onChange={(e) => setPrompt(e.target.value)} onBlur={checkSimilar} maxLength={4000} placeholder="잘 나왔던 프롬프트를 그대로 붙여넣으세요" />
+            <div className="acts" style={{ marginTop: 6 }}>
+              <button type="button" onClick={polish} disabled={polishing || prompt.trim().length < 10}>{polishing ? '다듬는 중…' : 'AI로 다듬기'}</button>
+              {before && <button type="button" onClick={() => { setPrompt(before); setBefore(''); }}>되돌리기</button>}
+            </div>
+            {similar && <p className="simwarn">비슷한 ㄸㄲ이 이미 있어요: <Link href={'/r/' + similar.id} target="_blank">{similar.title}</Link></p>}
           </> : <>
             <label className="f" htmlFor="shp2">이 스킬로 뭘 할 수 있나요 <span style={{ fontWeight: 400, color: 'var(--mute)' }}>선택</span></label>
             <input type="text" id="shp2" value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={200} placeholder="예: 대충 만든 홈페이지를 디자이너가 다듬은 것처럼 바꿔줘요" />

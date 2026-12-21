@@ -7,8 +7,9 @@ import { serverClient } from '@/lib/supabase';
 import { type Media } from '@/lib/seed';
 import { allSkills } from '@/lib/skills';
 import { Avatar } from '@/components/Avatar';
-import { AiButtons, Carousel, Comments, DeleteRecipe, FillSteps, FollowButton, OwnerMediaLink, OwnerStats, Report, Viewed } from '@/components/RecipeParts';
+import { Carousel, Comments, DeleteRecipe, FillSteps, FollowButton, OwnerMediaLink, OwnerStats, Report, Viewed } from '@/components/RecipeParts';
 import Copy from '@/components/Copy';
+import { PromptSteps, VoteSave } from '@/components/Community';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,6 +35,16 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
       .filter((t) => okMedia(t.media))
       .map((t) => ({ m: t.media, by: t.profiles?.handle || '', name: t.profiles?.name || '회원' }));
   }
+  let votes = 0;
+  let versions: { title: string; prompt: string; created_at: string }[] = [];
+  if (sb) {
+    const [{ count }, { data: vs }] = await Promise.all([
+      sb.from('recipe_votes').select('*', { count: 'exact', head: true }).eq('recipe_id', x.id),
+      sb.from('recipe_versions').select('title,prompt,created_at').eq('recipe_id', x.id).order('created_at', { ascending: false }).limit(20),
+    ]);
+    votes = count || 0;
+    versions = vs || [];
+  }
   const ownRef = x.refLink && x.medias.length ? x.refLink : undefined;
   const higgsRef = ownRef && isHiggs(ownRef) ? ownRef : st.refs.higgsfield;
   const name = names[x.author] || x.author;
@@ -51,7 +62,10 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
           </div>
           <Carousel medias={x.medias} firstIsOriginal={x.firstIsOriginal} tries={tries} />
           <h1>{x.title}</h1>
-          {ddk > 0 && <div className="ddkline"><b>{ddk.toLocaleString()}</b> 딸깍</div>}
+          <div className="ddkrow">
+            {ddk > 0 && <div className="ddkline"><b>{ddk.toLocaleString()}</b> 딸깍</div>}
+            <VoteSave rid={x.id} votes={votes} />
+          </div>
           <OwnerStats rid={x.id} authorId={x.authorId} official={x.official} tries={tries.length} />
           {skills.map((s) => <Link key={s!.id} className="skchip" href={'/skills/' + s!.id}>{s!.sk.length ? '/' + (s!.sk.length === 1 ? s!.sk[0][0] : s!.r.split('/')[1]) : s!.r.split('/')[1]}</Link>)}
           <div id="try" /><TryScroll />
@@ -80,18 +94,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
             </>
           ) : (
             <>
-              <h3>{x.p2 ? '순서대로 보내세요' : '이거 하나만 보내세요'}</h3>
-              {(x.p2 ? [['기획 프롬프트 보내기', x.prompt, x.ai], ['질문에 답하고 스토리보드가 나오면', x.p2, []]] as [string, string, string[]][]
-                : [[x.ai.includes('code') ? 'Claude Code에 붙여넣기' : '프롬프트 보내기', x.prompt, x.ai]] as [string, string, string[]][]).map(([h, pr, ai], i) => (
-                <div className="gs" key={i}>
-                  <div className="gh"><span className="no mono">{i + 1}</span>{h}</div>
-                  <div className="gb">
-                    <pre className="p">{pr}</pre>
-                    <AiButtons p={pr} ai={ai} rid={x.id} higgsRef={i === 0 ? higgsRef : undefined} />
-                    {i === 0 && x.example && <><b style={{ fontSize: 13, display: 'block', marginTop: 8 }}>예시 입력</b><pre className="p">{x.example}</pre></>}
-                  </div>
-                </div>
-              ))}
+              <PromptSteps rid={x.id} higgsRef={higgsRef} example={x.example} steps={x.p2 ? [['기획 프롬프트 보내기', x.prompt, x.ai], ['질문에 답하고 스토리보드가 나오면', x.p2, []]] : [[x.ai.includes('code') ? 'Claude Code에 붙여넣기' : '프롬프트 보내기', x.prompt, x.ai]]} />
               {x.needsPhoto && <p className="note">열리면 사진만 첨부해서 보내세요.</p>}
               {x.fnote && <p className="note" dangerouslySetInnerHTML={{ __html: x.fnote }} />}
             </>
@@ -109,6 +112,16 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
                 ))}
               </tbody></table></div>
             </>
+          )}
+          {!!versions.length && (
+            <details className="pd" style={{ marginTop: 14 }}><summary>수정 기록 {versions.length}</summary><div style={{ padding: '0 12px 12px' }}>
+              {versions.map((v, i) => (
+                <div key={i} style={{ marginTop: 10 }}>
+                  <div className="note" style={{ margin: 0 }}>{new Date(v.created_at).toLocaleDateString('ko-KR')} 이전 버전 · {v.title}</div>
+                  <pre className="p">{v.prompt}</pre>
+                </div>
+              ))}
+            </div></details>
           )}
           <OwnerMediaLink rid={x.id} authorId={x.authorId} empty={!x.medias.length} />
           <Comments rid={x.id} />
