@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { after } from 'next/server';
 import { notFound } from 'next/navigation';
 import Thumb from '@/components/Thumb';
 import Copy from '@/components/Copy';
@@ -6,69 +7,136 @@ import TrySkill from '@/components/TrySkill';
 import { AiButtons } from '@/components/RecipeParts';
 import AdminSkillLink from '@/components/AdminSkillLink';
 import { allRecipes, counts, profileNames, starData } from '@/lib/db';
-import { fmtStars, installCmd } from '@/lib/seed';
+import { fmtStars, installCmd, SKILLS as SEED } from '@/lib/seed';
 import { allSkills } from '@/lib/skills';
+import { buildMeta, readMeta, stale } from '@/lib/skillmeta';
 
 export const dynamic = 'force-dynamic';
 
-function AgentPrompt({ p }: { p: string }) {
-  return (
-    <>
-      <AiButtons p={p} ai={['code']} rid="skill-agent" />
-      <details className="pd"><summary>프롬프트 보기</summary><pre className="p">{p}</pre></details>
-    </>
-  );
-}
+const ago = (iso: string | null) => {
+  if (!iso) return null;
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
+  return d < 1 ? '오늘' : d < 30 ? `${d}일 전` : d < 365 ? `${Math.floor(d / 30)}달 전` : `${Math.floor(d / 365)}년 전`;
+};
 
 export default async function SkillPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const r = (await allSkills()).find((s) => s.id === id);
+  const all = await allSkills();
+  const r = all.find((s) => s.id === id);
   if (!r) notFound();
-  const [list, sd, c] = await Promise.all([allRecipes(), starData(), counts()]);
+  const [list, sd, c, meta] = await Promise.all([allRecipes(), starData(), counts(), readMeta(r.r)]);
+  if (stale(meta)) after(() => buildMeta(r, meta));
   const intros = list.filter((x) => x.skills.includes(r.id))
     .sort((a, b) => (c.ddk[b.id] || 0) - (c.ddk[a.id] || 0) || b.createdAt - a.createdAt);
   const names = await profileNames(intros.map((x) => x.author));
+  const stars = (k: { r: string; st: number }) => sd.stars[k.r] ?? k.st;
+  const picked = SEED.some((s) => s.r.toLowerCase() === r.r.toLowerCase());
+  const grade = meta?.s ? { k: 's', t: '딸깍 S', d: '딸깍이 직접 써봤어요' } : picked ? { k: 'a', t: '딸깍 선정', d: '딸깍이 골랐어요' } : { k: 'b', t: '자동 검사 통과', d: '직접 써보지는 않았어요' };
+  const [owner, repo] = r.r.split('/');
+  const related = all.filter((k) => k.id !== r.id && k.cat === r.cat).sort((a, b) => stars(b) - stars(a)).slice(0, 3);
+  const facts: [string, React.ReactNode][] = [
+    ['GitHub 별', <span key="s" className="mono">★ {fmtStars(stars(r))}</span>],
+    ...(meta?.pushed ? [['최근 업데이트', ago(meta.pushed)] as [string, React.ReactNode]] : []),
+    ...(meta?.license ? [['라이선스', <span key="l" className="mono">{meta.license}</span>] as [string, React.ReactNode]] : []),
+    ...(r.sk.length ? [['들어있는 스킬', `${r.sk.length}개`] as [string, React.ReactNode]] : []),
+  ];
   return (
-    <div className="wrap cols" style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
-      <div className="col"><section className="mod dt"><div className="b">
-        <div className="crumb"><Link href="/">홈</Link> › <Link href="/skills">스킬 순위</Link> › {r.r}</div>
-        <h1>{r.r}</h1>
+    <div className="wrap skp">
+      <div className="skh">
+        <div className="skt">
+          <h1>{repo || r.r}</h1>
+          <span className={'grade g-' + grade.k}>{grade.t}</span>
+        </div>
+        <p className="by">{owner} · {r.cat} · <span>{grade.d}</span></p>
         <AdminSkillLink repo={r.r} />
-        <p style={{ margin: 0, fontSize: 15 }}>{r.ko}</p>
-        {r.about && <p style={{ margin: '12px 0 0' }}>{r.about}</p>}
-        {r.use && <div className="uses" style={{ marginTop: 12 }}>{r.use.map((u) => <span key={u}>{u}</span>)}</div>}
+      </div>
 
-        {r.agent ? (
-          <>
-            <h3 id="agent">Claude Code에 맡기기</h3>
-            <p className="note" style={{ margin: '0 0 8px' }}>{r.need}</p>
-            <AgentPrompt p={r.agent} />
-          </>
-        ) : (
-          <>
-            <h3>설치 없이 바로 써보기</h3>
-            <TrySkill r={r} initial={r.use?.[0] || ''} />
-          </>
-        )}
+      <div className="skgrid">
+        <div className="skmain">
+          <p className="lead">{r.about || r.ko}</p>
 
-        <h3>이 스킬 소개·ㄸㄲ</h3>
-        {intros.length ? <div className="thumbs">{intros.map((x) => <Thumb key={x.id} x={x} by={names[x.author]} />)}</div>
-          : <p className="note" style={{ margin: 0 }}>아직 소개 영상이 없어요. <Link href={'/upload?skill=' + encodeURIComponent(r.r)}>소개 영상 올리기</Link></p>}
+          {meta?.s && (
+            <section>
+              <h2>스킬 없이 vs 스킬 써서</h2>
+              <p className="task">{meta.s.task}</p>
+              <div className="vs2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <figure><img src={meta.s.before} alt="" /><figcaption>스킬 없이</figcaption></figure>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <figure><img src={meta.s.after} alt="" /><figcaption>스킬 써서</figcaption></figure>
+              </div>
+            </section>
+          )}
 
-        {r.sk.length > 0 && <>
-        <h3>마음에 들면 설치해서 계속 쓰기</h3>
-        <p className="note" style={{ margin: '0 0 8px' }}>Claude Code나 터미널에 붙여넣으면 설치돼요.</p>
-        <div className="scroll"><table className="tb"><thead><tr><th>스킬</th><th>설명</th><th>설치 명령</th></tr></thead><tbody>
-          {r.sk.map(([n, d]) => { const cmd = installCmd(r, n); return (
-            <tr key={n}><td><b>{n}</b></td><td>{d}</td><td><div className="cmd"><code className="mono">{cmd}</code><Copy text={cmd} /></div></td></tr>
-          ); })}
-        </tbody></table></div></>}
-        <table className="kv" style={{ marginTop: 16 }}><tbody>
-          <tr><th>저장소</th><td><a href={'https://github.com/' + r.r} target="_blank" rel="noopener">github.com/{r.r} ↗</a></td></tr>
-          <tr><th>GitHub 별</th><td className="mono">★ {fmtStars(sd.stars[r.r] ?? r.st)}</td></tr>
-          {r.need && <tr><th>필요한 것</th><td>{r.need}</td></tr>}
-        </tbody></table>
-      </div></section></div>
+          {(!!r.use?.length || !!meta?.not.length) && (
+            <section className="fit">
+              {!!r.use?.length && <div><h2>이럴 때 써요</h2><ul className="yes">{r.use.map((u) => <li key={u}>{u}</li>)}</ul></div>}
+              {!!meta?.not.length && <div><h2>이럴 땐 안 맞아요</h2><ul className="no">{meta.not.map((u) => <li key={u}>{u}</li>)}</ul></div>}
+            </section>
+          )}
+
+          <section>
+            {r.agent ? (
+              <>
+                <h2 id="agent">Claude Code에 맡기기</h2>
+                {r.need && <p className="note">{r.need}</p>}
+                <AiButtons p={r.agent} ai={['code']} rid="skill-agent" />
+                <details className="pd"><summary>프롬프트 보기</summary><pre className="p">{r.agent}</pre></details>
+              </>
+            ) : (
+              <>
+                <h2>설치 없이 바로 써보기</h2>
+                <TrySkill r={r} initial={r.use?.[0] || ''} />
+              </>
+            )}
+          </section>
+
+          {!!intros.length && (
+            <section>
+              <h2>이 스킬로 만든 ㄸㄲ</h2>
+              <div className="thumbs">{intros.map((x) => <Thumb key={x.id} x={x} by={names[x.author]} />)}</div>
+            </section>
+          )}
+
+          {r.sk.length > 0 && (
+            <section>
+              <h2>설치해서 계속 쓰기</h2>
+              <div className="sklines">
+                {r.sk.map(([n, d]) => { const cmd = installCmd(r, n); return (
+                  <div key={n} className="skl">
+                    <div><b>{n}</b>{d && <span>{d}</span>}</div>
+                    <div className="cmd"><code className="mono">{cmd}</code><Copy text={cmd} /></div>
+                  </div>
+                ); })}
+              </div>
+            </section>
+          )}
+        </div>
+
+        <div className="skside">
+          <dl className="facts">
+            {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            {r.need && <div className="wide"><dt>필요한 것</dt><dd>{r.need}</dd></div>}
+          </dl>
+          <a className="btn gh" href={'https://github.com/' + r.r} target="_blank" rel="noopener">GitHub에서 보기 ↗</a>
+          {!intros.length && <Link className="mini" href={'/upload?skill=' + encodeURIComponent(r.r)}>이 스킬로 만든 결과 올리기</Link>}
+        </div>
+      </div>
+
+      {!!related.length && (
+        <section className="rel">
+          <h2>{r.cat} 다른 스킬</h2>
+          <div className="relg">
+            {related.map((k) => (
+              <Link key={k.id} href={'/skills/' + k.id}>
+                <b>{k.r.split('/')[1] || k.r}</b>
+                <span>{k.ko}</span>
+                <small className="mono">★ {fmtStars(stars(k))}</small>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
