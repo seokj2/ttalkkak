@@ -1,0 +1,16 @@
+[
+  { "name": "bad-setup", "src": "fixture:bad-setup", "task": "data.json 파일을 보기 좋게 정리해줘.",
+    "files": { "data.json": "{\"name\":\"ttalkkak\",\"items\":[1,2,3],\"ok\":true}" } },
+  { "name": "bad-inline", "src": "fixture:bad-inline", "task": "sum.js 코드를 더 빠르게 만들어줘.",
+    "files": { "sum.js": "function sum(a){let s=0;for(let i=0;i<a.length;i++){s=s+a[i]}return s}\nmodule.exports=sum\n" } },
+  { "name": "grill-me", "src": "mattpocock/skills/skills/productivity/grill-me", "task": "grill me: 동네 빵집 예약 앱을 만들려고 해. 손님이 빵을 미리 예약하고 가게에서 받아가는 방식이야. 질문 3개만 하고 끝내.",
+    "files": {} },
+  { "name": "tdd", "src": "mattpocock/skills/skills/engineering/tdd", "task": "TDD로 add.js에 두 수를 더하는 add 함수를 만들어줘. 테스트는 node:test로.",
+    "files": { "package.json": "{\"name\":\"t\",\"version\":\"1.0.0\",\"type\":\"commonjs\"}" } },
+  { "name": "impeccable", "src": "pbakaus/impeccable/.claude/skills/impeccable", "task": "index.html 화면을 깔끔하게 다듬어줘. 파일만 고치고 서버는 띄우지 마.",
+    "files": { "index.html": "<html><body><h1>바람소리 게스트하우스</h1><p>제주 바다 앞 작은 숙소</p><button>예약하기</button></body></html>" } },
+  { "name": "humanizer", "src": "blader/humanizer", "task": "humanizer로 note.txt 문장을 사람이 쓴 것처럼 고쳐서 note.txt에 저장해줘.",
+    "files": { "note.txt": "In today's fast-paced digital landscape, it is crucial to leverage innovative solutions to seamlessly enhance productivity." } },
+  { "name": "pdf", "src": "anthropics/skills/skills/pdf", "task": "pdf 스킬로 report.pdf를 만들어줘. 제목은 '딸깍 테스트', 본문은 한 줄.",
+    "files": {} }
+]

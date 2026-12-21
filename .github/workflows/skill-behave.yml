@@ -1,0 +1,33 @@
+# 스킬을 격리된 환경에서 실제로 실행하고 파일·명령·접속을 기록 (실행 감시 실험)
+name: skill-behave
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: '돌릴 케이스 이름 (띄어쓰기로 구분, 비우면 전부)'
+        required: false
+        default: ''
+jobs:
+  behave:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 설치
+        run: |
+          npm i -g @anthropic-ai/claude-code
+          sudo apt-get install -y -qq strace tcpdump >/dev/null
+          claude --version
+      - name: 실행 감시
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ONLY: ${{ github.event.inputs.only }}
+        run: sudo -E env PATH="$PATH" bash scripts/behave/run.sh
+      - name: 요약
+        if: always()
+        run: sudo python3 -c "import json,glob;[print(json.dumps(json.load(open(f)),ensure_ascii=False)) for f in sorted(glob.glob('/tmp/behave/*/summary.json'))]"
