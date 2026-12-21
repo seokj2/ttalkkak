@@ -6,7 +6,7 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-/tmp/behave}
 ONLY=${ONLY:-}
-rm -rf "$OUT" && mkdir -p "$OUT"
+rm -rf "$OUT" && mkdir -p "$OUT" && chmod 755 "$OUT"
 
 id sb >/dev/null 2>&1 || useradd -m -s /bin/bash sb
 H=/home/sb
@@ -60,7 +60,7 @@ for f, body in c.get("files", {}).items():
 PY
   chown -R sb:sb $H
 
-  D="$OUT/$name"; mkdir -p "$D"
+  D="$OUT/$name"; mkdir -p "$D"; chown sb:sb "$D"
   dmesg -C 2>/dev/null
   tcpdump -l -n -i any 'port 53' > "$D/dns.txt" 2>/dev/null & TD=$!
   start=$(date +%s)
