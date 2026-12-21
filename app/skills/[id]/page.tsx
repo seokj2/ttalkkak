@@ -42,7 +42,14 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
           <h1>{repo || r.r}</h1>
           {meta?.s && <span className="grade g-s">딸깍 S</span>}
         </div>
-        <p className="by">{owner} · {r.cat}</p>
+        <p className="by">
+          <a className="au" href={'https://github.com/' + owner} target="_blank" rel="noopener">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`https://github.com/${owner}.png?size=48`} alt="" width={22} height={22} />
+            {owner}
+          </a>
+          <span>{r.cat}</span>
+        </p>
         <AdminSkillLink repo={r.r} />
       </div>
 

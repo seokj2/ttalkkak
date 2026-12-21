@@ -937,3 +937,8 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .panel .pv{margin:0;font-size:15px}
 .qs{display:grid;gap:6px;margin-top:10px}
 .qs p{margin:0;font-size:14px;color:var(--ink-2,var(--mute))}
+.skh .by{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.skh .by .au{display:inline-flex;align-items:center;gap:7px;color:var(--ink);font-weight:700;text-decoration:none}
+.skh .by .au:hover{text-decoration:underline}
+.skh .by img{border-radius:50%;background:var(--bar2);flex:none}
+.skh .by span{color:var(--mute)}
