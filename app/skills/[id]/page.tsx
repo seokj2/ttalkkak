@@ -11,6 +11,10 @@ import { allRecipes, counts, profileNames, starData } from '@/lib/db';
 import { fmtStars, installCmd } from '@/lib/seed';
 import { allSkills } from '@/lib/skills';
 import { buildMeta, readMeta, stale } from '@/lib/skillmeta';
+import { combosFor } from '@/lib/combos';
+
+const GENERIC = /^(\.?claude|skills?|agent-?skills|claude-?skills|claude-?code-?skills|awesome-.*)$/i;
+const nameOf = (r: string) => { const [o, n] = r.split('/'); return !n || GENERIC.test(n) ? `${o} 스킬 모음` : n; };
 
 export const dynamic = 'force-dynamic';
 
@@ -31,8 +35,9 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
   const uses = r.use?.length ? r.use : meta?.use || [];
 
   const [owner, repo] = r.r.split('/');
-  const generic = !repo || /^(\.?claude|skills?|agent-?skills|claude-?skills|claude-?code-?skills|awesome-.*)$/i.test(repo);
-  const title = generic ? `${owner} 스킬 모음` : repo;
+  const title = nameOf(r.r);
+  const byId = new Map(all.map((k) => [k.id, k]));
+  const combos = combosFor(r.id, (k) => byId.has(k));
   const related = all.filter((k) => k.id !== r.id && k.cat === r.cat).sort((a, b) => stars(b) - stars(a)).slice(0, 3);
   const facts: [string, React.ReactNode][] = [
     ['GitHub 별', <span key="s" className="mono">★ {fmtStars(stars(r))}</span>],
@@ -99,6 +104,27 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
             </section>
           )}
 
+          {!!combos.length && (
+            <section>
+              <h2>같이 쓰면 좋은 스킬</h2>
+              <div className="combos">
+                {combos.map((cb) => (
+                  <div key={cb.id} className="combo">
+                    <b>{cb.t}</b>
+                    <ol>
+                      {cb.steps.map(([sid, role]) => { const k = byId.get(sid)!; return (
+                        <li key={sid} className={sid === r.id ? 'me' : undefined}>
+                          {sid === r.id ? <span className="cn">{nameOf(k.r)}</span> : <Link className="cn" href={'/skills/' + sid}>{nameOf(k.r)}</Link>}
+                          <span>{role}</span>
+                        </li>
+                      ); })}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section>
             {r.agent ? (
               <>
@@ -153,7 +179,7 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
           <div className="relg">
             {related.map((k) => (
               <Link key={k.id} href={'/skills/' + k.id}>
-                <b>{k.r.split('/')[1] || k.r}</b>
+                <b>{nameOf(k.r)}</b>
                 <span>{k.ko}</span>
                 <small className="mono">★ {fmtStars(stars(k))}</small>
               </Link>

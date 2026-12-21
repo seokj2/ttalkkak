@@ -942,3 +942,14 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .skh .by .au:hover{text-decoration:underline}
 .skh .by img{border-radius:50%;background:var(--bar2);flex:none}
 .skh .by span{color:var(--mute)}
+
+.combos{display:grid;gap:12px}
+.combo{background:var(--bg);border:1px solid var(--bd);padding:16px 18px}
+.combo>b{display:block;font-size:15px;margin-bottom:12px}
+.combo ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;counter-reset:st}
+.combo li{position:relative;counter-increment:st;padding:10px 12px 10px 40px;border:1px solid var(--bd);min-width:0}
+.combo li::before{content:counter(st);position:absolute;left:12px;top:10px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;font-weight:800;display:grid;place-items:center}
+.combo li.me{border-color:var(--ink);background:var(--bar1)}
+.combo .cn{display:block;font-weight:800;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.combo a.cn{text-decoration:underline;text-underline-offset:3px}
+.combo li>span:last-child{display:block;font-size:13px;color:var(--mute);line-height:1.5;margin-top:2px}
