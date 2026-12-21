@@ -153,7 +153,7 @@ async function main() {
   const plain = claude(plainDir, task);
   const skill = claude(skillDir, `${task}\n\n이 프로젝트의 .claude/skills 에 설치된 스킬(${names.slice(0, 8).join(', ')}) 중 이 작업에 맞는 것을 먼저 읽고 그 방식대로 해 줘.`);
 
-  const row = { id, repo: s.r, task, out: s.out, run_url: RUN_URL, plain: { usage: plain.usage, ok: plain.ok }, skill: { usage: skill.usage, ok: skill.ok }, status: 'pending' };
+  const row = { id, repo: s.r, task, out: s.out, run_url: RUN_URL, note: `모델: ${MODEL}`, plain: { usage: plain.usage, ok: plain.ok }, skill: { usage: skill.usage, ok: skill.ok }, status: 'pending' };
   const swap = Math.random() < 0.5; // true 면 A=스킬
   const A = swap ? 'skill' : 'plain', B = swap ? 'plain' : 'skill';
   const dirs = { plain: plainDir, skill: skillDir };

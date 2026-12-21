@@ -11,6 +11,10 @@ on:
         description: '과제 번호 (scripts/eval/tasks.json, 0부터)'
         required: false
         default: '0'
+      model:
+        description: '모델 (sonnet 또는 opus)'
+        required: false
+        default: 'sonnet'
   schedule:
     - cron: '0 18 * * 0' # 월요일 03:00 KST
 concurrency:
@@ -35,4 +39,5 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          EVAL_MODEL: ${{ github.event.inputs.model || 'sonnet' }}
         run: node scripts/eval/run.mjs "${{ github.event.inputs.repo || '-' }}" "${{ github.event.inputs.task || '0' }}"
