@@ -10,7 +10,7 @@ type Row = {
 };
 
 const CATS = SKILL_CATS.filter((c) => c !== '전체');
-const SKIP = /trad(e|er|ing)|주식|매매|captcha|bypass|crack|red ?team|offensive|exploit|bug ?hunt|ctf|scrap/i;
+const SKIP = /trad(e|er|ing)|주식|매매|captcha|bypass|crack|red ?team|offensive|exploit|bug ?hunt|ctf|scrap|공격|해킹|사주|명반|자미두수|연애/i;
 
 // 자동 검사를 통과한 대기 스킬을 골라서 한 번에 공개
 function Bulk({ rows, reload }: { rows: Row[]; reload: () => void }) {
