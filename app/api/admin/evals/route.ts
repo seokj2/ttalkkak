@@ -5,7 +5,7 @@ import { admin } from '@/lib/sbadmin';
 import { readMeta, type SkillMeta } from '@/lib/skillmeta';
 
 export const dynamic = 'force-dynamic';
-const GH_REPO = 'seokj2/saenggakdaero';
+const GH_REPO = 'seokj2/ttalkkak';
 
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ ok: false }, { status: 403 });
