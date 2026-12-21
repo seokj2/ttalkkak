@@ -10,6 +10,33 @@ type Row = {
 };
 
 const CATS = SKILL_CATS.filter((c) => c !== '전체');
+const SKIP = /trad(e|er|ing)|주식|매매|captcha|bypass|crack|red ?team|offensive|exploit|bug ?hunt|ctf|scrap/i;
+
+// 자동 검사를 통과한 대기 스킬을 골라서 한 번에 공개
+function Bulk({ rows, reload }: { rows: Row[]; reload: () => void }) {
+  const [sel, setSel] = useState<Set<string>>(() => new Set(rows.filter((r) => !SKIP.test(r.r + ' ' + r.ko + ' ' + (r.about || ''))).map((r) => r.r)));
+  const [busy, setBusy] = useState('');
+  const go = async () => {
+    const list = rows.filter((r) => sel.has(r.r));
+    for (const [i, r] of list.entries()) {
+      setBusy(`${i + 1}/${list.length} 공개 중`);
+      await fetch('/api/admin/skills', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ row: r, status: 'live' }) });
+    }
+    setBusy('');
+    reload();
+  };
+  return (
+    <details className="bulk">
+      <summary>자동 검사 통과 {rows.length}개 골라서 한 번에 공개</summary>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.r}><label><input type="checkbox" checked={sel.has(r.r)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(r.r); else n.delete(r.r); setSel(n); }} /> <b>{r.r}</b> <span>{r.ko}</span></label></li>
+        ))}
+      </ul>
+      <button className="btn" disabled={!!busy || !sel.size} onClick={go}>{busy || `선택한 ${sel.size}개 공개`}</button>
+    </details>
+  );
+}
 
 function Editor({ row, onDone }: { row: Row; onDone: () => void }) {
   const [v, setV] = useState(row);
@@ -134,6 +161,7 @@ export default function AdminSkills({ focus }: { focus?: string }) {
       {rows === null ? <p className="empty">불러오는 중</p> : (
         <>
           <h3 className="skt">확인 필요 {pending.length}</h3>
+          {pending.some((r) => r.checks?.ok) && <Bulk rows={pending.filter((r) => r.checks?.ok)} reload={load} />}
           {pending.length ? <ul className="sklist2">{pending.map((r) => <Card key={r.r} row={r} reload={load} />)}</ul> : <p className="empty">없어요.</p>}
           <h3 className="skt">자동 공개됨 {auto.length}</h3>
           {auto.length ? <ul className="sklist2">{auto.map((r) => <Card key={r.r} row={r} reload={load} />)}</ul> : <p className="empty">없어요.</p>}

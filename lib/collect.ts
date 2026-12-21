@@ -2,6 +2,7 @@
 import { SKILLS, SKILL_CATS } from './seed';
 import { admin } from './sbadmin';
 import { geminiJson } from './gem';
+import { getVercelOidcToken } from '@vercel/oidc';
 
 const GH = 'https://api.github.com';
 const RAW = 'https://raw.githubusercontent.com';
@@ -17,15 +18,41 @@ const gh = (): Record<string, string> => {
 
 type Repo = { full_name: string; stargazers_count: number; description: string | null; license: { spdx_id?: string } | null; pushed_at: string; fork: boolean; archived: boolean; default_branch: string };
 
-async function search(): Promise<Repo[]> {
+// skills.sh(설치 수 순위)에서 많이 설치된 저장소. Vercel OIDC 토큰으로 인증하고, 안 되면 빈 목록
+export async function skillsShTop(n = 300): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  try {
+    const token = await getVercelOidcToken();
+    const r = await fetch(`https://skills.sh/api/v1/skills?view=all-time&per_page=${n}`, { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
+    if (!r.ok) { console.error('skills.sh', r.status); return out; }
+    const j = (await r.json()) as { skills?: { source?: string; sourceType?: string; installs?: number; isDuplicate?: boolean }[]; data?: unknown[] };
+    for (const k of (j.skills || j.data || []) as { source?: string; sourceType?: string; installs?: number; isDuplicate?: boolean }[]) {
+      if (k.sourceType !== 'github' || k.isDuplicate || !k.source) continue;
+      const key = k.source.toLowerCase();
+      out.set(key, (out.get(key) || 0) + (k.installs || 0));
+    }
+  } catch (e) { console.error('skills.sh', e); }
+  return out;
+}
+
+async function search(known: Set<string> = new Set()): Promise<Repo[]> {
   const out = new Map<string, Repo>();
+  // 설치 수 많은 저장소 먼저
+  const sh = await skillsShTop();
+  for (const [name, installs] of [...sh].filter(([n]) => !known.has(n)).sort((a, b) => b[1] - a[1]).slice(0, 15)) {
+    const r = await fetch(`${GH}/repos/${name}`, { headers: gh(), cache: 'no-store' });
+    if (!r.ok) continue;
+    const it = (await r.json()) as Repo;
+    if (!it.fork && !it.archived) out.set(it.full_name.toLowerCase(), { ...it, installs } as Repo);
+  }
   for (const t of TOPICS) {
     const r = await fetch(`${GH}/search/repositories?q=${encodeURIComponent(`topic:${t} stars:>=${MIN_STARS} archived:false fork:false`)}&sort=stars&per_page=100`, { headers: gh(), cache: 'no-store' });
     if (!r.ok) continue;
     const j = (await r.json()) as { items?: Repo[] };
     for (const it of j.items || []) out.set(it.full_name.toLowerCase(), it);
   }
-  return [...out.values()].sort((a, b) => b.stargazers_count - a.stargazers_count);
+  const score = (r: Repo) => ((r as Repo & { installs?: number }).installs || 0) / 10 + r.stargazers_count;
+  return [...out.values()].sort((a, b) => score(b) - score(a));
 }
 
 const raw = async (repo: string, branch: string, path: string) => {
@@ -65,6 +92,7 @@ async function inspect(repo: Repo, given?: string[]) {
     pushedDays: Math.round(days),
     risky: skills.some((s) => s.risky),
     stars: repo.stargazers_count,
+    installs: (repo as Repo & { installs?: number }).installs || 0,
   };
   const ok = checks.skillMd > 0 && !checks.risky && checks.pushedDays <= 180 && !!checks.license && checks.license !== 'NOASSERTION';
   return { skills, readme, checks: { ...checks, ok } };
@@ -152,7 +180,7 @@ export async function collect(limit = 6) {
   if (!sb) return { error: 'no db' };
   const { data: have } = await sb.from('skills_extra').select('r');
   const known = new Set([...SKILLS.map((s) => s.r.toLowerCase()), ...((have || []) as { r: string }[]).map((x) => x.r.toLowerCase())]);
-  const fresh = (await search()).filter((r) => !known.has(r.full_name.toLowerCase()));
+  const fresh = (await search(known)).filter((r) => !known.has(r.full_name.toLowerCase()));
   const done: { r: string; status: string }[] = [];
   const start = Date.now();
   for (const repo of fresh.slice(0, limit)) {

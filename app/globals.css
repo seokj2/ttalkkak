@@ -921,3 +921,8 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .vsu th,.vsu td{border-bottom:1px solid var(--bd);padding:8px 14px 8px 0;text-align:left}
 .vsu td{font-variant-numeric:tabular-nums}
 .vsu thead th{color:var(--mute);font-weight:400;font-size:13px}
+.bulk{margin:8px 0 14px;border:1px solid var(--bd);background:var(--bg);padding:10px 12px}
+.bulk summary{cursor:pointer;font-weight:800}
+.bulk ul{list-style:none;margin:10px 0;padding:0;max-height:360px;overflow:auto;display:grid;gap:4px}
+.bulk li{font-size:13px}
+.bulk li span{color:var(--mute)}
