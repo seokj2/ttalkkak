@@ -74,7 +74,7 @@ export async function explain(repo: string, e: Ext): Promise<Ext['ko'] | null> {
   const flags = e.flags.filter((f) => f.url.startsWith('https://skills.sh/') && (seen[f.by] = (seen[f.by] || 0) + 1) <= 2).slice(0, 8);
   if (!flags.length) return [];
   const docs = await Promise.all(flags.map((f) => fetch(f.url, { cache: 'no-store', signal: AbortSignal.timeout(12_000) }).then((r) => (r.ok ? r.text() : '')).then((h) => plain(h).slice(0, 4000)).catch(() => '')));
-  if (docs.every((d) => !d)) return null;
+  if (docs.every((d) => !d)) throw new Error('결과 페이지를 못 읽음');
   const mark = 'DATA-' + crypto.randomBytes(9).toString('hex');
   const r = await claude(`<<${mark}
 저장소: ${repo}
@@ -93,8 +93,12 @@ ${mark}>>
 JSON 배열 하나만 답해: [{"n": 번호, "ko": "설명"}]`,
   });
   if (!r.ok) throw new Error(r.error);
-  let list: { n?: number; ko?: string }[];
-  try { list = JSON.parse(r.text.slice(r.text.indexOf('['), r.text.lastIndexOf(']') + 1)); } catch { return null; }
+  // 설명 안에 따옴표가 섞여 JSON 이 깨지는 일이 있어서, 안 되면 한 줄씩 뽑음
+  let list: { n?: number; ko?: string }[] = [];
+  try { list = JSON.parse(r.text.slice(r.text.indexOf('['), r.text.lastIndexOf(']') + 1)); } catch {
+    list = [...r.text.matchAll(/"n"\s*:\s*(\d+)\s*,\s*"ko"\s*:\s*"([\s\S]*?)"\s*\}/g)].map((m) => ({ n: Number(m[1]), ko: m[2].replace(/\\"/g, '"') }));
+  }
   const out = list.flatMap((x) => { const f = flags[Number(x.n)]; return f && x.ko ? [{ by: f.by, status: f.status, skill: f.skill, text: String(x.ko).slice(0, 260), url: f.url }] : []; });
-  return out.length ? out : null;
+  if (!out.length) throw new Error('답 형식: ' + r.text.slice(0, 60));
+  return out;
 }

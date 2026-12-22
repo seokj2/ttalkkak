@@ -49,7 +49,7 @@ export async function POST(req: Request) {
     const todo = every.filter((x) => x.ext?.v === EXT_V && x.ext.flags.length && !x.ext.ko && !skip.has(x.repo.toLowerCase())).sort((x, y) => Number(y.live) - Number(x.live) || fails(y.ext!) - fails(x.ext!));
     const end = Date.now() + 15_000, errors: string[] = [], bad: string[] = [];
     let i = 0, n = 0;
-    await Promise.all(Array.from({ length: 10 }, async () => {
+    await Promise.all(Array.from({ length: 20 }, async () => {
       while (i < todo.length && Date.now() < end) {
         const { repo, ext } = todo[i++];
         try { const ko = await Promise.race([explain(repo, ext!), new Promise<never>((_, no) => setTimeout(() => no(new Error('시간 초과')), 32_000))]); if (!ko) throw new Error('답 없음'); await save(repo, { ...ext!, ko }); n++; } catch (e) { bad.push(repo); errors.push(String((e as Error).message).slice(0, 120)); }
