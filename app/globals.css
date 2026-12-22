@@ -970,7 +970,8 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .wk{list-style:none;margin:0;padding:0}
 .wk>li{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--bd)}
 .wk>li:first-child{border-top:0;padding-top:0}
-.wk img,.wk .noav{width:32px;height:32px;flex:none;object-fit:cover}
+.wk .noav{width:36px;height:36px;flex:none;font-size:13px;letter-spacing:-.04em}
+.wk .noav.me{background:var(--ink);color:var(--key)}
 .wk .noav{display:grid;place-items:center;background:var(--bar2);font-weight:800}
 .wk>li>div{min-width:0;flex:1}
 .wk a{display:block;font-size:15px;font-weight:700;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}

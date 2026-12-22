@@ -8,18 +8,16 @@ const EVERY = 240_000;
 type Commit = { sha: string; html_url: string; commit: { message: string; author: { name: string; date: string } }; author: { login: string; avatar_url: string } | null };
 type Pull = { number: number; title: string; html_url: string; draft: boolean; updated_at: string; user: { login: string; avatar_url: string }; head: { sha: string }; base: { sha: string } };
 type Cmp = { merge_base_commit: { sha: string }; commits: Commit[]; files?: { filename: string }[] };
-type Item = { key: string; title: string; url: string; who: string; login?: string; at: string; state: string; mine: string[]; moved: string[] };
+type Item = { key: string; title: string; url: string; who: string; at: string; state: string; mine: string[]; moved: string[] };
 type Work = Item & { clash: { file: string; who: string }[] };
 
 // 이름표: "준석의 Claude"처럼 누구의 Claude인지 보여줌. 이름을 나누기 전(12월 22일)에 Claude가 한 일은 전부 준석의 것
 const SPLIT = Date.parse('2026-12-22T05:40:00Z');
-const LOGIN: Record<string, string> = { 준석: 'seokj2' };
-const label = (c: Commit) => (c.commit.author.name === 'Claude' && Date.parse(c.commit.author.date) < SPLIT ? '준석의 Claude' : c.commit.author.name);
-function Face({ who, login }: { who: string; login?: string }) {
+const NAME: Record<string, string> = { seokj2: '준석' };
+const label = (c: Commit) => (c.commit.author.name === 'Claude' && Date.parse(c.commit.author.date) < SPLIT ? '준석의 Claude' : NAME[c.author?.login || ''] || c.commit.author.name);
+function Face({ who }: { who: string }) {
   const person = who.replace(/의 Claude$/, '');
-  const id = login || LOGIN[person];
-  // eslint-disable-next-line @next/next/no-img-element
-  return id ? <img src={`https://github.com/${id}.png?size=64`} alt="" width={32} height={32} /> : <span className="noav">{person[0]}</span>;
+  return <span className={'noav' + (person === '준석' ? ' me' : '')} aria-hidden>{person.slice(0, 2)}</span>;
 }
 
 class Limit extends Error { constructor(public until: number) { super('limit'); } }
@@ -61,7 +59,7 @@ export default function AdminWork() {
       // 작업을 시작한 뒤 사이트에 먼저 반영된 파일
       const movedSince = (base: string) => (base === main ? Promise.resolve([]) : once(`${base}..${main}`, () => get<Cmp>(`/compare/${base}...${main}`).then(names)));
       const fromPulls = ps.map(async (p): Promise<Item> => ({
-        key: 'p' + p.number, title: p.title, url: p.html_url, who: p.user.login, login: p.user.login, at: p.updated_at, state: p.draft ? '작업 중' : '승인 기다림',
+        key: 'p' + p.number, title: p.title, url: p.html_url, who: NAME[p.user.login] || p.user.login, at: p.updated_at, state: p.draft ? '작업 중' : '승인 기다림',
         mine: await once(p.head.sha, () => get<{ filename: string }[]>(`/pulls/${p.number}/files?per_page=100`).then((f) => f.map((x) => x.filename))),
         moved: await movedSince(p.base.sha),
       }));
@@ -109,7 +107,7 @@ export default function AdminWork() {
             <ul className="wk">
               {works.map((w) => (
                 <li key={w.key}>
-                  <Face who={w.who} login={w.login} />
+                  <Face who={w.who} />
                   <div>
                     <a href={w.url} target="_blank" rel="noopener">{w.title}</a>
                     <span className="mt"><b>{w.who}</b> {ago(w.at)}{!!w.mine.length && ` · 파일 ${w.mine.length}개`} · {w.state}</span>
@@ -131,7 +129,7 @@ export default function AdminWork() {
                 <ul className="wk">
                   {cs.map((c) => (
                     <li key={c.sha}>
-                      <Face who={label(c)} login={c.author && c.author.login !== 'claude' ? c.author.login : undefined} />
+                      <Face who={label(c)} />
                       <div>
                         <a href={c.html_url} target="_blank" rel="noopener">{c.commit.message.split('\n')[0]}</a>
                         <span className="mt"><b>{label(c)}</b> {ago(c.commit.author.date)}</span>
