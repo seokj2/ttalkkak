@@ -17,7 +17,7 @@ const DRY = process.env.DRY === '1'; // Claude를 부르지 않고 양만 셈
 const PACK = 150_000; // 한 번에 보내는 글자 수
 const MODEL = 'claude-sonnet-5-6', V = 2, CHK_V = 3;
 const PRICE = { in: 2, out: 10 }; // 100만 토큰당 달러. 배치는 절반
-const TOK = 0.55, OUT = 2500; // 글자당 토큰, 호출당 나오는 토큰 (넉넉히 잡음)
+const TOK = 0.45, OUT = 800; // 글자당 토큰, 호출당 나오는 토큰 (30개 실측 0.41, 232보다 넉넉히)
 const TEXT = /\.(md|mdx|txt|sh|bash|zsh|ps1|bat|cmd|py|js|mjs|cjs|ts|tsx|rb|pl|go|php|lua|applescript)$/i;
 const SKIP = /(^|\/)(tests?|__tests__|node_modules|dist|vendor|\.git)\/|(\.min\.js|\.d\.ts|CHANGELOG\.md|LICENSE[^/]*)$/i;
 const log = (s) => { console.log(s); if (GITHUB_STEP_SUMMARY) fs.appendFileSync(GITHUB_STEP_SUMMARY, s + '\n'); };
