@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { browserClient } from '@/lib/supabase';
-import { useMe } from '@/lib/useMe';
+import { resetMe, useMe } from '@/lib/useMe';
+import Likes from './Likes';
 import InstaVerify from './InstaVerify';
 
 export default function ProfileEdit({ id, name, bio, skill, insta, verified }: { id?: string; name: string; bio: string; skill: string; insta: string; verified?: boolean }) {
@@ -11,10 +12,26 @@ export default function ProfileEdit({ id, name, bio, skill, insta, verified }: {
   const [ok, setOk] = useState(!!verified);
   const [msg, setMsg] = useState('');
   const [bye, setBye] = useState(0);
+  const [likes, setLikes] = useState<string[]>([]);
+  const [lv, setLv] = useState('app');
+  const [lmsg, setLmsg] = useState('');
+  useEffect(() => { if (me) { setLikes(me.likes || []); setLv(me.lv || 'app'); } }, [me]);
   if (!me || !id || me.id !== id) return null;
   return (
     <>
     <p style={{ marginTop: 12 }}><a href="/connect">Claude에 딸깍 연결하기</a></p>
+    <details className="pd" open={!me.likes?.length}>
+      <summary>맞춤 추천</summary>
+      <div style={{ padding: '0 12px 12px' }}>
+        <Likes likes={likes} lv={lv} onChange={(a, b) => { setLikes(a); setLv(b); setLmsg(''); }} />
+        <button type="button" className="btn" onClick={async () => {
+          const { error } = await browserClient()!.auth.updateUser({ data: { tk_likes: likes, tk_lv: lv } });
+          if (!error) resetMe();
+          setLmsg(error ? '저장하지 못했어요. 다시 시도해 주세요.' : '저장했어요.');
+        }}>저장</button>
+        <p className="msg">{lmsg}</p>
+      </div>
+    </details>
     <details className="pd" open={!bio && !insta}>
       <summary>프로필 편집</summary>
       <form className="sh" onSubmit={async (e) => {

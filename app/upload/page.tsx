@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { browserClient } from '@/lib/supabase';
-import { AI_NAMES, DEFAULT_TRY, SKILLS as SEED_SKILLS, tryPrompt, type Skill, guessCat } from '@/lib/seed';
+import { AI_NAMES, DEFAULT_TRY, SKILLS as SEED_SKILLS, tryPrompt, type Skill, guessCat, RECIPE_CATS, SKILL_POST } from '@/lib/seed';
 import { useMe } from '@/lib/useMe';
 import { MEDIA_OK, uploadFile } from '@/components/RecipeParts';
 import { similarity } from '@/lib/vars';
@@ -85,7 +85,7 @@ function Upload() {
         kind: mode,
         title: title.trim().slice(0, 60),
         prompt: (mode === 'skill' ? tryPrompt(sk!, prompt.trim() || DEFAULT_TRY) : prompt.trim()).slice(0, 4000),
-        category: mode === 'skill' ? '스킬 소개' : picked ? cat : guessCat(prompt),
+        category: mode === 'skill' ? SKILL_POST : picked ? cat : guessCat(prompt),
         ai: mode === 'skill' ? ['claude', 'gpt'] : ai,
         needs_photo: mode === 'recipe' && photo,
         first_is_original: orig && medias.length > 1,
@@ -111,15 +111,15 @@ function Upload() {
         <h1>올리기</h1>
         <div className="cats" style={{ margin: '0 0 14px' }}>
           <button aria-pressed={mode === 'recipe'} onClick={() => setMode('recipe')}>ㄸㄲ</button>
-          <button aria-pressed={mode === 'skill'} onClick={() => setMode('skill')}>스킬 소개</button>
+          <button aria-pressed={mode === 'skill'} onClick={() => setMode('skill')}>스킬 검증</button>
         </div>
         <form className="sh" onSubmit={submit} noValidate>
           {mode === 'skill' && <>
-            <label className="f" htmlFor="shk">소개할 스킬</label>
+            <label className="f" htmlFor="shk">검증한 스킬</label>
             <input type="text" id="shk" list="shkl" value={skill} onChange={(e) => setSkill(e.target.value)} maxLength={80} placeholder="저장소 이름 (예: pbakaus/impeccable)" autoComplete="off" />
             <datalist id="shkl">{SKILLS.map((r) => <option key={r.id} value={r.r}>{r.ko}</option>)}</datalist>
           </>}
-          <label className="f" htmlFor="shm">{mode === 'skill' ? '소개 영상' : '결과물'}</label>
+          <label className="f" htmlFor="shm">{mode === 'skill' ? '써본 결과' : '결과물'}</label>
           <label className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}>
             <input type="file" id="shm" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
             {files.length ? `${files.length}개 골랐어요 · 눌러서 더 추가` : '눌러서 고르거나 여기로 끌어다 놓으세요'}
@@ -146,7 +146,7 @@ function Upload() {
           <details className="pd"><summary>더 설정하기 (선택)</summary><div style={{ padding: '0 12px 12px' }}>
             {mode === 'recipe' && <>
               <label className="f">분류</label>
-              <div className="chips">{['사진', '영상', '글·업무', '자동화'].map((c) => <button type="button" key={c} aria-pressed={cat === c} onClick={() => { setCat(c); setPicked(true); }}>{c}</button>)}</div>
+              <div className="chips">{RECIPE_CATS.map((c) => <button type="button" key={c} aria-pressed={cat === c} onClick={() => { setCat(c); setPicked(true); }}>{c}</button>)}</div>
               <label className="f">어디서 돌렸나요</label>
               <div className="chips">
                 {Object.keys(AI_NAMES).map((k) => <button type="button" key={k} aria-pressed={ai.includes(k)} onClick={() => setAi(ai.includes(k) ? ai.filter((x) => x !== k) : [...ai, k])}>{AI_NAMES[k]}</button>)}

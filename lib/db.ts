@@ -1,5 +1,5 @@
 import { serverClient } from './supabase';
-import { CREATORS, OFFICIAL, type Creator, type Media, type Recipe } from './seed';
+import { CREATORS, OFFICIAL, SKILL_POST, guessCat, type Creator, type Media, type Recipe } from './seed';
 import { allSkills } from './skills';
 
 type Row = {
@@ -13,11 +13,14 @@ const STORE = (process.env.NEXT_PUBLIC_SUPABASE_URL || '') + '/storage/v1/object
 export const okMedia = (m: unknown): m is Media =>
   !!m && typeof (m as Media).src === 'string' && !!STORE && (m as Media).src.startsWith(STORE) && !/["'<>\s]/.test((m as Media).src);
 
+// 글·업무로 저장된 예전 글을 둘 중 하나로
+const guessText = (p: string) => (guessCat(p) === '업무' ? '업무' : '글');
+
 export function fromRow(r: Row): Recipe {
   return {
     id: r.id,
     title: r.title,
-    category: r.kind === 'skill' ? '스킬 소개' : r.category,
+    category: r.kind === 'skill' ? SKILL_POST : r.category === '글·업무' ? guessText(r.prompt) : r.category,
     kind: r.kind,
     author: r.profiles?.handle || '',
     authorId: r.author,

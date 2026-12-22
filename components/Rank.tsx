@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { SKILLS as SEED, SKILL_CATS, fmtStars, type Skill } from '@/lib/seed';
+import { SKILLS as SEED, SKILL_CATS, KR, inCat, fmtStars, type Skill } from '@/lib/seed';
 
 export default function Rank({ skills: SKILLS = SEED, stars, growth, updated, full }: {
   skills?: Skill[]; stars: Record<string, number>; growth: Record<string, number>; updated: string | null; full?: boolean;
@@ -10,7 +10,7 @@ export default function Rank({ skills: SKILLS = SEED, stars, growth, updated, fu
   const [cat, setCat] = useState('전체');
   const hasGrowth = Object.keys(growth).length > 0;
   const val = (r: (typeof SKILLS)[number]) => (tab === 'st' ? stars[r.r] ?? r.st : growth[r.r] ?? -1);
-  const list = SKILLS.filter((r) => cat === '전체' || r.cat === cat).sort((a, b) => val(b) - val(a));
+  const list = SKILLS.filter((r) => inCat(r, cat)).sort((a, b) => val(b) - val(a));
   const shown = full ? list : list.slice(0, 10);
   const day = updated ? new Date(updated) : null;
   return (
@@ -22,7 +22,7 @@ export default function Rank({ skills: SKILLS = SEED, stars, growth, updated, fu
           <button aria-pressed={tab === 'h'} onClick={() => setTab('h')}>급상승</button>
         </div>
         <div className="rcats">
-          {SKILL_CATS.map((c) => <button key={c} className={c === cat ? 'on' : ''} onClick={() => setCat(c)}>{c}</button>)}
+          {[SKILL_CATS[0], KR, ...SKILL_CATS.slice(1)].map((c) => <button key={c} className={c === cat ? 'on' : ''} onClick={() => setCat(c)}>{c}</button>)}
         </div>
         {tab === 'h' && !hasGrowth ? (
           <p className="empty">별 수 기록이 이틀 쌓이면 급상승 순위가 떠요.</p>

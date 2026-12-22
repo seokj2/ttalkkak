@@ -9,7 +9,7 @@ export const metadata = { title: '스킬 순위 · 딸깍' };
 export default async function Skills() {
   const [sd, skills] = await Promise.all([starData(), allSkills()]);
   return (
-    <div className="wrap cols">
+    <div className="wrap cols skcols">
       <div className="col"><Rank full skills={skills} stars={sd.stars} growth={sd.growth} updated={sd.updated} /></div>
       <aside className="col"><SkillFinder stars={sd.stars} skills={skills} /></aside>
     </div>

@@ -8,14 +8,14 @@ export default function Privacy() {
     <div className="wrap legal">
       <section className="mod dt"><div className="b">
         <h1>개인정보처리방침</h1>
-        <p className="lmeta">시행일 2026년 12월 12일</p>
+        <p className="lmeta">시행일 2026년 12월 22일</p>
         <p>딸깍(이하 &lsquo;사이트&rsquo;)는 회원의 개인정보를 아래와 같이 처리해요.</p>
 
         <h2>1. 수집하는 정보</h2>
         <table className="tb"><tbody>
           <tr><th>카카오 로그인</th><td>닉네임, 프로필 사진(선택), 카카오계정 이메일(선택)</td></tr>
           <tr><th>Google 로그인</th><td>이름, 이메일, 프로필 사진</td></tr>
-          <tr><th>회원이 직접 입력</th><td>아이디, 이름, 한 줄 소개, 잘하는 것, 인스타그램 아이디, 프로필 사진</td></tr>
+          <tr><th>회원이 직접 입력</th><td>아이디, 이름, 한 줄 소개, 잘하는 것, 인스타그램 아이디, 프로필 사진, 관심 분야와 AI 사용 방식(선택)</td></tr>
           <tr><th>인스타그램 연결(선택)</th><td>인스타그램 계정 아이디와 사용자 이름. 게시물, 팔로워, 메시지는 가져오지 않아요.</td></tr>
           <tr><th>회원이 올린 내용</th><td>프롬프트, 결과물 사진과 영상, 댓글, 팔로우, 신고</td></tr>
           <tr><th>자동으로 남는 정보</th><td>프롬프트를 보거나 AI에서 연 기록(브라우저마다 만든 임의 번호, 들어온 경로). 이름이나 IP 주소와 연결하지 않아요.</td></tr>
@@ -27,6 +27,7 @@ export default function Privacy() {
           <li>프로필, 프롬프트, 댓글을 다른 사람에게 보여주기</li>
           <li>프롬프트 주인에게 본 사람 수와 딸깍 수 보여주기</li>
           <li>인스타그램 계정이 본인 것인지 확인하기</li>
+          <li>관심 분야에 맞는 스킬 추천하기</li>
           <li>신고 처리와 서비스 운영 공지</li>
         </ul>
 
@@ -37,6 +38,7 @@ export default function Privacy() {
         <table className="tb"><tbody>
           <tr><th>Supabase Inc.</th><td>회원 정보와 올린 파일 저장. 서버 위치: 대한민국 서울(AWS ap-northeast-2)</td></tr>
           <tr><th>Vercel Inc.</th><td>사이트 운영. 서버 위치: 대한민국 서울, 화면 전송은 전 세계 서버를 거칠 수 있어요</td></tr>
+          <tr><th>Google(Gemini API)</th><td>&lsquo;어떤 스킬을 쓸까&rsquo;에 적은 문장으로 스킬 찾기. 회원 정보는 함께 보내지 않아요</td></tr>
           <tr><th>카카오, Google, Meta</th><td>회원이 고른 로그인과 인스타그램 연결 처리</td></tr>
         </tbody></table>
         <p>회원 정보를 팔거나 광고 목적으로 다른 곳에 주지 않아요.</p>

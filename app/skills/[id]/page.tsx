@@ -17,6 +17,7 @@ const GENERIC = /^(\.?claude|skills?|agent-?skills|claude-?skills|claude-?code-?
 const nameOf = (r: string) => { const [o, n] = r.split('/'); return !n || GENERIC.test(n) ? `${o} 스킬 모음` : n; };
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 
 const tok = (u: { in: number; out: number }) => `${Math.round((u.in + u.out) / 1000).toLocaleString('ko-KR')}k`;
@@ -164,6 +165,19 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
         </div>
 
         <div className="skside">
+          {meta?.chk && (
+            <div className={'chk' + (meta.chk.bad.length ? ' warn' : '')}>
+              <h2>설치 전 확인</h2>
+              <ul>
+                <li><span>위험한 명령</span><b>{meta.chk.bad.length ? '있음' : '못 찾음'}</b></li>
+                {meta.chk.bad.map((b) => <li key={b} className="b">{b}</li>)}
+                <li><span>실행 파일</span><b>{meta.chk.scripts ? `${meta.chk.scripts}개` : '없음'}</b></li>
+                <li><span>인터넷 접속</span><b>{meta.chk.net ? '있음' : '못 찾음'}</b></li>
+                <li><span>계정·API 키</span><b>{meta.chk.key ? '필요할 수 있음' : '못 찾음'}</b></li>
+              </ul>
+              <small>{meta.chk.all > meta.chk.skills ? `스킬 ${meta.chk.all}개 중 ${meta.chk.skills}개 자동 확인` : '자동 확인'} · 안전 보증은 아니에요</small>
+            </div>
+          )}
           <dl className="facts">
             {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
             {r.need && <div className="wide"><dt>필요한 것</dt><dd>{r.need}</dd></div>}

@@ -980,3 +980,41 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .wkd+.wkd{margin-top:24px}
 .wkd h3{margin:0 0 12px;font-size:13px;color:var(--mute)}
 @media(max-width:600px){.admtabs{overflow:auto hidden;scrollbar-width:none}.admtabs button{flex:none;padding:10px}}
+
+/* AI 스킬 찾기 */
+.skex{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.skex button{border:0;background:var(--bar2);color:var(--ink);font:inherit;font-size:13px;padding:8px 12px;min-height:36px;text-align:left}
+a.skp{display:flex;flex-direction:column;gap:3px;color:var(--ink);background:var(--bg);border:1px solid var(--bd);border-radius:0;padding:14px}
+a.skp:hover{border-color:var(--ink);text-decoration:none}
+a.skp b{font-size:15px;line-height:1.45}
+a.skp .why{margin-top:6px;font-size:13px;line-height:1.55}
+.skp.wait{height:84px;border-radius:0;background:var(--bar2);animation:skw 1.1s ease-in-out infinite alternate}
+@keyframes skw{to{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.skp.wait{animation:none}}
+@media(max-width:1000px){.skcols>aside{order:-1}}
+/* 설치 전 확인 */
+.chk{background:var(--bg);border:1px solid var(--bd);padding:14px}
+.chk h2{margin:0 0 8px!important;font-size:15px!important;font-weight:800}
+.chk ul{list-style:none;margin:0;padding:0}
+.chk li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:13px;line-height:1.5}
+.chk li span{color:var(--mute)}
+.chk li.b{padding:0 0 6px;color:var(--rk);font-weight:700}
+.chk.warn{border-color:var(--rk)}
+.chk.warn li:first-child b{color:var(--rk)}
+.chk small{display:block;margin-top:6px;font-size:12px;line-height:1.5;color:var(--mute)}
+.ckl{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.ckl a{display:flex;flex-direction:column;gap:4px;padding:16px;background:var(--bg);border:1px solid var(--bd);color:var(--ink);min-width:0}
+.ckl a:hover{border-color:var(--ink);text-decoration:none}
+.ckl b{font-size:15px;line-height:1.45}
+.ckl small{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.ckl .tg{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:10px}
+.ckl i{font-style:normal;font-size:12px;font-weight:600;padding:3px 8px;background:var(--bar2)}
+.ckl i.ok{background:var(--hl)}
+.ckl i.no{color:var(--rk);font-weight:800}
+/* 맞춤 추천 */
+.likes p{margin:18px 0 10px;font-size:15px;font-weight:800}
+.lk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lk.two{grid-template-columns:minmax(0,1fr);margin-bottom:20px}
+.lk button{border:1px solid var(--bd);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;font-weight:600;min-height:48px;padding:10px 12px;text-align:left}
+.lk button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--on)}
+.skipb{display:block;margin:12px auto 0;border:0;background:none;color:var(--mute);font:inherit;font-size:14px;min-height:40px}

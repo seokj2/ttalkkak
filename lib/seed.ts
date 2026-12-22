@@ -56,6 +56,8 @@ export type Skill = {
   out?: string;
   /** Claude Code에 붙여넣어 설치부터 실행까지 맡기는 프롬프트 */
   agent?: string;
+  /** 한국 서비스·한국어 전용 */
+  kr?: boolean;
 };
 
 export type Tool = { id: string; n: string; j: string; w: string; pay: string; s: string; first: string };
@@ -100,15 +102,20 @@ export const OFFICIAL: Recipe[] = (seed.recipes as unknown as SeedRecipe[]).map(
   go: r.go,
 }));
 
-export const CATS = ['전체', '사진', '영상', '글·업무', '자동화', '스킬 소개'];
+export const RECIPE_CATS = ['사진', '영상', '글', '업무', '자동화'];
+export const SKILL_POST = '스킬 검증';
+export const CATS = ['전체', ...RECIPE_CATS, SKILL_POST];
 
 // 올릴 때 분류를 안 골랐으면 프롬프트 내용으로 정함
 export function guessCat(p: string) {
   if (/영상|동영상|릴스|쇼츠|video/i.test(p)) return '영상';
   if (/사진|이미지|그림|photo|image/i.test(p)) return '사진';
   if (/자동|설치|연결|MCP|Claude Code|클로드 코드|노션|Notion|터미널|매일|스케줄|크롤링|봇/i.test(p)) return '자동화';
-  return '글·업무';
+  if (/보고서|회의|기획서|제안서|이메일|메일|엑셀|발표|PPT|업무|계약|견적|이력서|자소서|공문|품의|고객/i.test(p)) return '업무';
+  return '글';
 }
+export const KR = '한국 맞춤';
+export const inCat = (s: Skill, c: string) => c === '전체' || (c === KR ? !!s.kr : s.cat === c);
 export const SKILL_CATS = ['전체', '영상·이미지', '디자인', '마케팅·SNS', '글쓰기·문서', '공부·연구', '일·창업·취업', '개발', '스킬 모음집'];
 export const AI_NAMES: Record<string, string> = { gpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', higgsfield: 'Higgsfield' };
 
@@ -149,6 +156,7 @@ export function findSkills(q: string, stars: Record<string, number>, SKILLS: Ski
   const raw = q.trim().replace(/\s/g, '');
   const cat = SKILL_CATS.find((c) => c !== '전체' && (raw === c.replace(/\s/g, '') || c.split('·').includes(raw)));
   const st = (r: Skill) => stars[r.r] ?? r.st;
+  if (/^한국(맞춤|스킬|용)?$/.test(raw)) return SKILLS.filter((s) => s.kr).sort((a, b) => st(b) - st(a)).slice(0, 3);
   if (cat) return SKILLS.filter((s) => s.cat === cat).sort((a, b) => st(b) - st(a)).slice(0, 3);
   const stop = /(을|를|이|가|은|는|에|에서|으로|로|하고|하기|하는|싶어|싶다|해줘|만들기|만들고|만들어|좀|내|나|요)$/;
   const w = q.toLowerCase().replace(/[^\w가-힣\s]/g, ' ').split(/\s+/)

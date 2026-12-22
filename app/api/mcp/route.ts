@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 const SUPA = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
-const CATS = ['사진', '영상', '글·업무', '자동화'];
+const CATS = ['사진', '영상', '글', '업무', '자동화'];
 const AIS = ['gpt', 'claude', 'gemini', 'higgsfield'];
 
 // 어느 글에나 있어서 엉뚱한 결과를 부르는 말
@@ -153,7 +153,7 @@ async function call(name: string, a: Args, c: Ctx) {
   if (name === 'create_recipe') {
     const title = str(a.title, 60), prompt = str(a.prompt, 4000), category = str(a.category, 10);
     if (!title || !prompt) return fail('제목과 프롬프트가 필요해요.');
-    if (!CATS.includes(category)) return fail('분류는 사진, 영상, 글·업무, 자동화 중 하나예요.');
+    if (!CATS.includes(category)) return fail('분류는 사진, 영상, 글, 업무, 자동화 중 하나예요.');
     const ref = str(a.ref_link, 300);
     if (ref && !/^https:\/\/\S+$/.test(ref)) return fail('추천 링크는 https:// 로 시작해야 해요.');
     const ai = (Array.isArray(a.ai) ? a.ai : []).filter((x): x is string => typeof x === 'string' && AIS.includes(x));
@@ -175,7 +175,7 @@ async function call(name: string, a: Args, c: Ctx) {
     const patch: Args = {};
     if (a.title !== undefined) patch.title = str(a.title, 60);
     if (a.prompt !== undefined) patch.prompt = str(a.prompt, 4000);
-    if (a.category !== undefined) { if (!CATS.includes(String(a.category))) return fail('분류는 사진, 영상, 글·업무, 자동화 중 하나예요.'); patch.category = a.category; }
+    if (a.category !== undefined) { if (!CATS.includes(String(a.category))) return fail('분류는 사진, 영상, 글, 업무, 자동화 중 하나예요.'); patch.category = a.category; }
     if (a.ai !== undefined) patch.ai = (Array.isArray(a.ai) ? a.ai : []).filter((x) => typeof x === 'string' && AIS.includes(x));
     if (a.needs_photo !== undefined) patch.needs_photo = a.needs_photo === true;
     if (a.fixes !== undefined) patch.fixes = fixesOf(a.fixes);

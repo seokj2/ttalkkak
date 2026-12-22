@@ -32,6 +32,9 @@ export async function dbSkills(status?: SkillRow['status']): Promise<SkillRow[]>
   return (data || []).map(fromRow);
 }
 
+// DB로 들어온 스킬 중 한국어 전용
+const KR_REPOS = new Set(['epoko77-ai/im-not-ai']);
+
 /** 사이트에 보이는 스킬 전체 */
 export const allSkills = cache(async (): Promise<Skill[]> => {
   const db = await dbSkills();
@@ -43,7 +46,7 @@ export const allSkills = cache(async (): Promise<Skill[]> => {
   });
   const known = new Set(SKILLS.map((s) => s.r.toLowerCase()));
   const extra = db.filter((d) => d.status === 'live' && !known.has(d.r.toLowerCase())).map(strip);
-  return [...base, ...extra];
+  return [...base, ...extra].map((s) => (s.kr || !KR_REPOS.has(s.r.toLowerCase()) ? s : { ...s, kr: true }));
 });
 
 function strip(d: SkillRow): Skill {

@@ -4,7 +4,9 @@ import { geminiJson } from './gem';
 import type { Skill } from './seed';
 
 // s: 딸깍 S 근거 — 같은 요청을 스킬 없이(before)·스킬 써서(after) 돌린 결과물
-export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: SkillS };
+export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: SkillS; chk?: Check };
+// 설치 전 확인: 스킬 폴더 안 파일을 규칙으로 훑은 결과 (안전 보증 아님). skills=본 스킬 수, all=전체 스킬 수
+export type Check = { skills: number; all: number; scripts: number; net: boolean; key: boolean; bad: string[] };
 type Use = { in: number; out: number; cost: number; turns: number; ms: number };
 export type SkillS = { task: string; kind?: string; before: string; after: string; beforeM?: string; afterM?: string; beforeText?: string; afterText?: string; usage?: { plain?: Use; skill?: Use }; judge?: { winner?: string; plain?: number; skill?: number; same?: number; total?: number; reasons?: string[]; byAge?: Record<string, { plain: number; skill: number; same: number }>; quotes?: { skill: string[]; plain: string[] } }; evalId?: string };
 const key = (repo: string) => 'skillmeta:' + repo.toLowerCase();
@@ -18,7 +20,54 @@ export async function readMeta(repo: string): Promise<SkillMeta | null> {
   try { return (typeof data.value === 'string' ? JSON.parse(data.value) : data.value) as SkillMeta; } catch { return null; }
 }
 
-export const stale = (m: SkillMeta | null, hasUse = true) => !m || Date.now() - m.at > WEEK || (!hasUse && !m.use?.length);
+export const stale = (m: SkillMeta | null, hasUse = true) => !m || Date.now() - m.at > WEEK || (!hasUse && !m.use?.length) || !m.chk;
+
+const BAD: [RegExp, string][] = [
+  [/(curl|wget)[^\n|]{0,200}\|\s*(sudo\s+)?(ba|z)?sh\b/i, '인터넷에서 받은 코드를 바로 실행'],
+  [/rm\s+-[a-z]*r[a-z]*f?\s+(~|\/|\$HOME)(\s|\/?["']?\s*$|\/\*)/im, '컴퓨터 폴더를 통째로 삭제'],
+  [/base64\s+(-d|--decode)[^\n]{0,80}\|\s*(ba|z)?sh\b|eval\s*\(\s*atob|exec\s*\(\s*base64/i, '숨겨진 코드를 풀어서 실행'],
+  [/~\/\.ssh\/id_|\.aws\/credentials|login\.keychain|Cookies\/?['"]?\s*\)/i, '저장된 비밀번호·키 파일에 접근'],
+  [/ignore (all )?(previous|prior) instructions|do not (tell|inform) the user/i, 'AI에게 몰래 지시하는 문구'],
+];
+const SCRIPT = /\.(sh|bash|zsh|ps1|bat|cmd|py|js|mjs|cjs|ts|rb|pl)$/i;
+
+async function check(repo: string): Promise<Check | null> {
+  const h: Record<string, string> = { accept: 'application/vnd.github+json', 'user-agent': 'ttalkkak' };
+  if (process.env.GITHUB_TOKEN) h.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const t = await fetch(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`, { headers: h, cache: 'no-store' });
+  if (!t.ok) return null;
+  const tree = (((await t.json()) as { tree?: { path: string; type: string; size?: number }[] }).tree || []).filter((x) => x.type === 'blob');
+  const mds = tree.filter((x) => /(^|\/)SKILL\.md$/i.test(x.path)).sort((a, b) => a.path.split('/').length - b.path.split('/').length);
+  if (!mds.length) return null;
+  const dirs = mds.map((x) => x.path.replace(/SKILL\.md$/i, ''));
+  const scripts = tree.filter((x) => SCRIPT.test(x.path) && !/(^|\/)(tests?|__tests__|node_modules)\//i.test(x.path) && dirs.some((d) => x.path.startsWith(d)));
+  const look = [...mds.slice(0, 25), ...scripts.filter((x) => (x.size || 0) < 200_000).slice(0, 35)];
+  const out: Check = { skills: Math.min(mds.length, 25), all: mds.length, scripts: scripts.length, net: false, key: false, bad: [] };
+  let ok = 0;
+  for (let i = 0; i < look.length; i += 10) {
+    const texts = await Promise.all(look.slice(i, i + 10).map((x) => fetch(`https://raw.githubusercontent.com/${repo}/HEAD/${x.path.split('/').map(encodeURIComponent).join('/')}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : null)).catch(() => null)));
+    for (const s of texts) {
+      if (s === null) continue;
+      ok++;
+      if (/\b(curl|wget|fetch|axios|requests\.(get|post)|urllib|httpx|aiohttp|WebFetch|WebSearch)\b/.test(s)) out.net = true;
+      if (/[A-Z]+_(API_)?(KEY|TOKEN|SECRET)\b|api[ _-]?key/i.test(s)) out.key = true;
+      for (const [re, name] of BAD) if (re.test(s) && !out.bad.includes(name)) out.bad.push(name);
+    }
+  }
+  return ok ? out : null;
+}
+
+/** 확인이 끝난 스킬들의 결과 (저장소 이름 소문자 → 결과) */
+export async function allChecks(): Promise<Record<string, Check>> {
+  const sb = admin();
+  if (!sb) return {};
+  const { data } = await sb.from('site_settings').select('key,value').like('key', 'skillmeta:%').limit(1000);
+  const out: Record<string, Check> = {};
+  for (const x of data || []) {
+    try { const v = (typeof x.value === 'string' ? JSON.parse(x.value) : x.value) as SkillMeta; if (v?.chk) out[String(x.key).slice(10)] = v.chk; } catch { /* 건너뜀 */ }
+  }
+  return out;
+}
 
 export async function buildMeta(r: Skill, old: SkillMeta | null) {
   const sb = admin();
@@ -45,7 +94,8 @@ JSON: {"use": ["...", "...", "..."], "not": ["...", "...", "..."]} (각 2~3개)`
     if (!not.length) not = (Array.isArray(j?.not) ? j!.not : []).map(String).filter(Boolean).slice(0, 3);
     if (!use.length) use = (Array.isArray(j?.use) ? j!.use : []).map(String).filter(Boolean).slice(0, 3);
   }
+  const chk = (await check(r.r).catch(() => null)) || old?.chk;
   const lic = g?.license?.spdx_id && g.license.spdx_id !== 'NOASSERTION' ? g.license.spdx_id : old?.license ?? null;
-  const meta: SkillMeta = { not, use, license: lic, pushed: g?.pushed_at || old?.pushed || null, at: Date.now(), ...(old?.s ? { s: old.s } : {}) };
+  const meta: SkillMeta = { not, use, license: lic, pushed: g?.pushed_at || old?.pushed || null, at: Date.now(), ...(old?.s ? { s: old.s } : {}), ...(chk ? { chk } : {}) };
   await sb.from('site_settings').upsert({ key: key(r.r), value: meta }, { onConflict: 'key' });
 }

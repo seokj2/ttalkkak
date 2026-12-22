@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { browserClient } from './supabase';
+import { okLikes } from './likes';
 
-export type Me = { id: string; handle: string; name: string; isAdmin: boolean; avatar?: string | null } | null;
+export type Me = { id: string; handle: string; name: string; isAdmin: boolean; avatar?: string | null; likes?: string[]; lv?: string } | null;
 
 let cache: Promise<Me> | null = null;
 
@@ -13,7 +14,7 @@ async function load(): Promise<Me> {
   if (!data.user) return null;
   const { data: p } = await sb.from('profiles').select('handle,name,is_admin,avatar').eq('id', data.user.id).maybeSingle();
   if (!p) return { id: data.user.id, handle: '', name: '', isAdmin: false };
-  return { id: data.user.id, handle: p.handle, name: p.name, isAdmin: !!p.is_admin, avatar: p.avatar };
+  return { id: data.user.id, handle: p.handle, name: p.name, isAdmin: !!p.is_admin, avatar: p.avatar, likes: okLikes(data.user.user_metadata?.tk_likes), lv: String(data.user.user_metadata?.tk_lv || '') };
 }
 
 export function useMe() {
