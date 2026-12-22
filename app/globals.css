@@ -966,3 +966,16 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .skmain>section{border:0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .combo,.skmain .skl{background:var(--page)}
 .skh{border-bottom:0;margin-bottom:12px}
+
+.wk{list-style:none;margin:0;padding:0}
+.wk>li{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--bd)}
+.wk>li:first-child{border-top:0;padding-top:0}
+.wk img,.wk .noav{width:32px;height:32px;flex:none;object-fit:cover}
+.wk .noav{display:grid;place-items:center;background:var(--bar2);font-weight:800}
+.wk>li>div{min-width:0;flex:1}
+.wk a{display:block;font-size:15px;font-weight:700;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.wk .mt{display:block;margin-top:2px;font-size:13px;color:var(--mute)}
+.wk .cl{list-style:none;margin:8px 0 0;padding:10px 12px;background:var(--hl);color:var(--rk);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.wkd+.wkd{margin-top:24px}
+.wkd h3{margin:0 0 12px;font-size:13px;color:var(--mute)}
+@media(max-width:600px){.admtabs{overflow-x:auto}.admtabs button{flex:none;padding:10px}}
