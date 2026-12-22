@@ -41,7 +41,8 @@ function Bulk({ rows, reload }: { rows: Row[]; reload: () => void }) {
 }
 
 const VERDICT: Record<string, string> = { ok: '문제없음', caution: '주의', danger: '위험', unknown: '확인 못 함' };
-const failed = (e?: Ext) => Object.values(e?.by || {}).some((x) => x.fail > 0);
+// 한 업체만 실패로 본 것은 표시만 함 (한 곳은 Anthropic 공식 스킬까지 거름). 두 곳 이상이면 다시 확인
+const failed = (e?: Ext) => Object.values(e?.by || {}).filter((x) => x.fail > 0).length >= 2;
 // 우리 규칙·Claude·외부 업체를 모두 통과한 것만 한 번에 공개할 수 있음. 새 검사를 안 거친 것은 하나씩만
 const passed = (r: Row) => !!r.checks?.ok && r.checks.ai?.verdict === 'ok' && !failed(r.checks.ext);
 
