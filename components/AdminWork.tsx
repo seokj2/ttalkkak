@@ -1,5 +1,5 @@
 'use client';
-// 누가 무엇을 고치고 있는지. 공개 저장소의 깃허브 기록을 관리자 브라우저에서 바로 읽음 (키 없음, 한도 시간당 60번)
+// 누가 무엇을 고치고 있는지. 공개 저장소의 깃허브 기록을 서버를 거쳐 읽고, 서버가 안 되면 브라우저에서 바로 읽음
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const API = 'https://api.github.com/repos/seokj2/ttalkkak';
@@ -22,6 +22,8 @@ function Face({ who }: { who: string }) {
 
 class Limit extends Error { constructor(public until: number) { super('limit'); } }
 async function get<T>(path: string): Promise<T> {
+  const s = await fetch('/api/admin/work?path=' + encodeURIComponent(path), { cache: 'no-store' }).catch(() => null);
+  if (s?.ok) return s.json();
   const r = await fetch(API + path, { cache: 'no-store', headers: { accept: 'application/vnd.github+json' } });
   if (r.status === 403 || r.status === 429) throw new Limit(Number(r.headers.get('x-ratelimit-reset') || 0) * 1000 || Date.now() + 600_000);
   if (!r.ok) throw new Error(String(r.status));
@@ -81,7 +83,7 @@ export default function AdminWork() {
       })));
       setCommits(cs); setAt(Date.now()); setErr('');
     } catch (e) {
-      if (e instanceof Limit) { wait.current = e.until; setErr(`깃허브 조회 한도. ${hm(e.until)}에 다시 불러와요.`); } else setErr('불러오지 못했어요.');
+      if (e instanceof Limit) { wait.current = Math.min(e.until, Date.now() + EVERY); setErr(`깃허브 조회 한도. ${hm(e.until)}에 다시 불러와요.`); } else setErr('불러오지 못했어요.');
     }
   }, []);
 
