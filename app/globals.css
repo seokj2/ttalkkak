@@ -1055,6 +1055,7 @@ html{scrollbar-gutter:stable}
 .adms .vd div{padding:6px 8px;background:var(--bar2);min-width:0}
 .adms .vd dt{font-size:11px;color:var(--mute)}
 .adms .vd dd{margin:0;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}
+.adms .vd small{display:block;font-size:12px;line-height:1.4;color:#4a505c}
 .adms .vd .pass dd{color:#1b7a3d}
 .adms .vd .warn{background:#fff6e0}.adms .vd .warn dd{color:#8a5a00}
 .adms .vd .fail{background:#fdecee}.adms .vd .fail dd{color:#c22534}
