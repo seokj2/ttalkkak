@@ -2,9 +2,10 @@
 import { admin } from './sbadmin';
 import { geminiJson } from './gem';
 import type { Skill } from './seed';
+import type { Ext } from './audits';
 
 // s: 딸깍 S 근거 — 같은 요청을 스킬 없이(before)·스킬 써서(after) 돌린 결과물
-export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: SkillS; chk?: Check; ai?: AiCheck };
+export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: SkillS; chk?: Check; ai?: AiCheck; ext?: Ext };
 // Claude가 읽은 결과 (scripts/check/run.mjs 가 저장)
 export type AiCheck = { v: number; verdict: 'ok' | 'caution' | 'danger'; findings: { type: string; file: string; quote: string; ko: string }[]; hash: string; files: number; of: number; tok: number; at: string };
 // 설치 전 확인: 스킬 폴더 안 파일을 규칙으로 훑은 결과 (안전 보증 아님). skills=본 스킬 수, all=전체 스킬 수
@@ -99,8 +100,12 @@ JSON: {"use": ["...", "...", "..."], "not": ["...", "...", "..."]} (각 2~3개)`
     if (!not.length) not = (Array.isArray(j?.not) ? j!.not : []).map(String).filter(Boolean).slice(0, 3);
     if (!use.length) use = (Array.isArray(j?.use) ? j!.use : []).map(String).filter(Boolean).slice(0, 3);
   }
+  // 후보일 때 받은 검사 결과를 공개 뒤에도 이어 씀
+  const { data: row } = old?.ai && old.ext ? { data: null } : await sb.from('skills_extra').select('checks').eq('r', r.r).maybeSingle();
+  const was = (row?.checks || {}) as { ai?: AiCheck; ext?: Ext };
+  const ai = old?.ai || was.ai, ext = old?.ext || was.ext;
   const chk = (await check(r.r).catch(() => null)) || old?.chk;
   const lic = g?.license?.spdx_id && g.license.spdx_id !== 'NOASSERTION' ? g.license.spdx_id : old?.license ?? null;
-  const meta: SkillMeta = { not, use, license: lic, pushed: g?.pushed_at || old?.pushed || null, at: Date.now(), ...(old?.s ? { s: old.s } : {}), ...(chk ? { chk } : {}), ...(old?.ai ? { ai: old.ai } : {}) };
+  const meta: SkillMeta = { not, use, license: lic, pushed: g?.pushed_at || old?.pushed || null, at: Date.now(), ...(old?.s ? { s: old.s } : {}), ...(chk ? { chk } : {}), ...(ai ? { ai } : {}), ...(ext ? { ext } : {}) };
   await sb.from('site_settings').upsert({ key: key(r.r), value: meta }, { onConflict: 'key' });
 }

@@ -7,7 +7,6 @@ import { getVercelOidcToken } from '@vercel/oidc';
 const GH = 'https://api.github.com';
 const RAW = 'https://raw.githubusercontent.com';
 const TOPICS = ['claude-skills', 'agent-skills', 'claude-code-skills', 'claude-skill', 'agent-skill', 'skill-md', 'claude-code-plugin', 'claude-code-plugins', 'anthropic-skills', 'codex-skills'];
-export const AUTO_LIVE_STARS = 1000; // 이 이상 + 검사 통과 + 초보자 점수 0.5 이상이면 바로 공개
 const MIN_STARS = 100;
 
 const gh = (): Record<string, string> => {
@@ -131,7 +130,7 @@ async function save(repo: Repo, given: string[] | undefined, force: boolean) {
   if (!d) return 'retry';
   const beginner = Number(d.beginner) || 0;
   const out = OUTS.includes(String(d.out)) ? String(d.out) : null;
-  const live = force ? !checks.risky : checks.ok && repo.stargazers_count >= AUTO_LIVE_STARS && beginner >= 0.5;
+  const live = force && !checks.risky;
   const cat = SKILL_CATS.includes(String(d.cat)) && d.cat !== '전체' ? String(d.cat) : '스킬 모음집';
   await sb.from('skills_extra').upsert({
     id, r: repo.full_name, st: repo.stargazers_count, source: 'github',
@@ -195,7 +194,7 @@ export async function collect(limit = 6) {
     const d = await describe(repo, skills, readme);
     if (!d) continue; // 다음 실행 때 다시
     const beginner = Number(d.beginner) || 0;
-    const live = checks.ok && repo.stargazers_count >= AUTO_LIVE_STARS && beginner >= 0.5;
+    const live = false; // 새로 찾은 것은 항상 검토 대기. 공개는 관리자가 직접
     const cat = SKILL_CATS.includes(String(d.cat)) && d.cat !== '전체' ? String(d.cat) : '스킬 모음집';
     await sb.from('skills_extra').upsert({
       id, r: repo.full_name, st: repo.stargazers_count, source: 'github',

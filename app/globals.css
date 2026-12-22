@@ -1017,3 +1017,4 @@ a.skp .why{margin-top:6px;font-size:13px;line-height:1.55}
 .lk button{border:1px solid var(--bd);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;font-weight:600;min-height:48px;padding:10px 12px;text-align:left}
 .lk button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--on)}
 .skipb{display:block;margin:12px auto 0;border:0;background:none;color:var(--mute);font:inherit;font-size:14px;min-height:40px}
+.found{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:13px;line-height:1.5}.found li{overflow-wrap:anywhere}.found small{color:var(--mute)}.found a{color:var(--link)}
