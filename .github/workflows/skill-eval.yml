@@ -18,9 +18,12 @@ on:
 concurrency:
   group: skill-eval
   cancel-in-progress: false
+permissions:
+  contents: read
 jobs:
   eval:
     runs-on: ubuntu-latest
+    environment: keys # 비밀 키는 준석님 승인 뒤에만 쓸 수 있음
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -38,4 +41,6 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           EVAL_MODEL: ${{ github.event.inputs.model || 'sonnet' }}
-        run: node scripts/eval/run.mjs "${{ github.event.inputs.repo || '-' }}" "${{ github.event.inputs.task || '0' }}"
+          REPO: ${{ github.event.inputs.repo || '-' }}
+          TASK: ${{ github.event.inputs.task || '0' }}
+        run: node scripts/eval/run.mjs "$REPO" "$TASK"

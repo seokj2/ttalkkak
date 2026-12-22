@@ -16,6 +16,7 @@ concurrency:
 jobs:
   first:
     runs-on: ubuntu-latest
+    environment: keys # 비밀 키는 준석님 승인 뒤에만 쓸 수 있음
     timeout-minutes: 355
     steps: &steps
       - uses: actions/checkout@v4
@@ -52,5 +53,6 @@ jobs:
     needs: first
     if: ${{ success() && inputs.limit == '0' }}
     runs-on: ubuntu-latest
+    environment: keys # 비밀 키는 준석님 승인 뒤에만 쓸 수 있음
     timeout-minutes: 355
     steps: *steps
