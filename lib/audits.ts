@@ -2,7 +2,7 @@
 import { getVercelOidcToken } from '@vercel/oidc';
 
 const API = 'https://skills.sh/api/v1/skills';
-export const EXT_V = 1;
+export const EXT_V = 2;
 const TOP = 10; // 저장소 하나에서 설치 많은 스킬부터 이만큼만
 export type Ext = {
   v: number; at: string;
@@ -37,12 +37,14 @@ export async function audit(repo: string, token: string): Promise<Ext> {
       const st = a.status === 'fail' || a.status === 'warn' ? a.status : a.status === 'pass' ? 'pass' : null;
       if (!by || !st) continue;
       (out.by[by] ||= { pass: 0, warn: 0, fail: 0 })[st]++;
-      if (st !== 'pass') out.flags.push({ skill: String(s.name || s.slug || s.id).slice(0, 80), by, status: st, risk: a.riskLevel ? String(a.riskLevel).slice(0, 12) : undefined, note: a.summary ? String(a.summary).slice(0, 160) : undefined, url: `https://skills.sh/${path(s.id)}/security/${encodeURIComponent(String(a.slug || ''))}` });
+      if (st !== 'pass') out.flags.push({ skill: String(s.name || s.slug || s.id).slice(0, 80), by, status: st, risk: a.riskLevel ? String(a.riskLevel).slice(0, 12) : undefined, note: a.summary ? String(a.summary).slice(0, 600) : undefined, url: `https://skills.sh/${path(s.id)}/security/${encodeURIComponent(String(a.slug || ''))}` });
     }
   }
-  out.flags = out.flags.sort((a, b) => Number(b.status === 'fail') - Number(a.status === 'fail')).slice(0, 12);
+  out.flags = out.flags.sort((a, b) => rank(b) - rank(a)).slice(0, 12);
   return out;
 }
+
+const rank = (f: Ext['flags'][number]) => (f.status === 'fail' ? 10 : 0) + (f.risk === 'CRITICAL' ? 3 : f.risk === 'HIGH' ? 2 : 0) + (/^(Gen|Socket)/.test(f.by) ? 1 : 0);
 
 /** 시간 안에서 되는 만큼만. 한도에 걸리면 멈추고 다음 호출로 */
 export async function auditMany(repos: string[], save: (repo: string, e: Ext) => Promise<void>, ms = 45_000) {
