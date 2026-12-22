@@ -16,7 +16,7 @@ const SORTS = [
   { k: 'new', t: '새로 올라온' },
 ] as const;
 
-export default function Feed({ list, names, skills: SKILLS = SEED_SKILLS, stats, checks = {}, stars = {} }: { checks?: Record<string, Check>; stars?: Record<string, number>; list: Recipe[]; names: Record<string, string>; skills?: Skill[]; stats?: Stats }) {
+export default function Feed({ list, names, skills: SKILLS = SEED_SKILLS, stats, checks = {}, stars = {}, avatars = {} }: { avatars?: Record<string, string>; checks?: Record<string, Check>; stars?: Record<string, number>; list: Recipe[]; names: Record<string, string>; skills?: Skill[]; stats?: Stats }) {
   const [cat, setCat] = useState('전체');
   const [sort, setSort] = useState<(typeof SORTS)[number]['k']>('hot');
   const st = stats || { ddk: {}, votes: {}, reviews: {} };
@@ -42,7 +42,7 @@ export default function Feed({ list, names, skills: SKILLS = SEED_SKILLS, stats,
         </div>}
         {!!people.length && (
           <div className="uhits">
-            {people.map(([h, n]) => <Link key={h} href={'/u/' + h}><Avatar k={h} name={n} /><span><b>{n}</b><small>@{h}</small></span></Link>)}
+            {people.map(([h, n]) => <Link key={h} href={'/u/' + h}><Avatar k={h} name={n} src={avatars[h]} /><span><b>{n}</b><small>@{h}</small></span></Link>)}
           </div>
         )}
         {!!skills.length && (
