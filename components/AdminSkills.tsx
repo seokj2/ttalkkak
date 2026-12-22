@@ -72,6 +72,21 @@ function Editor({ row, onDone }: { row: Row; onDone: () => void }) {
   );
 }
 
+// Gen·Socket·Snyk 은 늘 보이고, 나머지 업체는 결과가 있을 때만
+function Vendors({ ext }: { ext: Ext }) {
+  const by = Object.fromEntries(Object.entries(ext.by).map(([n, x]) => [short(n), x]));
+  const names = ['Gen', 'Socket', 'Snyk', ...Object.keys(by).filter((n) => !['Gen', 'Socket', 'Snyk'].includes(n)).sort()];
+  return (
+    <dl className="vd">
+      {names.map((n) => {
+        const x = by[n], all = x ? x.pass + x.warn + x.fail : 0;
+        const k = !x ? 'none' : x.fail ? 'fail' : x.warn ? 'warn' : 'pass';
+        return <div key={n} className={k} title={x ? `스킬 ${all}개 중 통과 ${x.pass} · 주의 ${x.warn} · 실패 ${x.fail}` : undefined}><dt>{n}</dt><dd>{!x ? '결과 없음' : x.fail ? `실패 ${x.fail}/${all}` : x.warn ? `주의 ${x.warn}/${all}` : '통과'}</dd></div>;
+      })}
+    </dl>
+  );
+}
+
 function Card({ it, tab, sel, onSel, reload }: { it: Item; tab: Tab; sel: boolean; onSel: (on: boolean) => void; reload: () => void }) {
   const { row, ai, ext, why } = it;
   const [edit, setEdit] = useState(false);
@@ -85,7 +100,6 @@ function Card({ it, tab, sel, onSel, reload }: { it: Item; tab: Tab; sel: boolea
     reload();
   };
   const ack = async () => { setBusy(true); await post('/api/admin/skills/audit', { r: row.r }, 'PATCH'); setBusy(false); reload(); };
-  const bad = failers(ext), warn = Object.values(ext?.by || {}).some((x) => x.warn > 0);
   const notes = (ai?.findings?.length || 0) + (ext?.flags.length || 0);
   if (edit) return <li className="wide"><Editor row={row} onDone={() => { setEdit(false); reload(); }} /></li>;
   return (
@@ -99,9 +113,9 @@ function Card({ it, tab, sel, onSel, reload }: { it: Item; tab: Tab; sel: boolea
       <div className="tags">
         {row.cat && <span>{row.cat}</span>}
         {ai && <span className={ai.verdict === 'ok' ? '' : 'no'}>Claude {VERDICT[ai.verdict] || ai.verdict}</span>}
-        {ext && <span className={bad.length ? 'no' : ''}>{bad.length ? `${bad.join('·')} 실패` : !ext.seen ? '외부 검사 없음' : warn ? '외부 일부 주의' : '외부 모두 통과'}</span>}
         {why.filter((w) => !['주의', '위험', '확인 못 함', '외부 업체 실패'].includes(w)).map((w) => <span key={w} className="no">{w}</span>)}
       </div>
+      {ext && <Vendors ext={ext} />}
       {!!notes && (
         <details>
           <summary>지적 {notes}건</summary>

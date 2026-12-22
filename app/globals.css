@@ -1050,6 +1050,14 @@ a.skp .why{margin-top:6px;font-size:13px;line-height:1.55}
 .adms .tags{display:flex;flex-wrap:wrap;gap:4px}
 .adms .tags span{padding:3px 7px;font-size:12px;background:var(--bar2);color:#4a505c}
 .adms .tags .no{background:#fdecee;color:#c22534}
+.adms .vd{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.adms .vd div{padding:6px 8px;background:var(--bar2);min-width:0}
+.adms .vd dt{font-size:11px;color:var(--mute)}
+.adms .vd dd{margin:0;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}
+.adms .vd .pass dd{color:#1b7a3d}
+.adms .vd .warn{background:#fff6e0}.adms .vd .warn dd{color:#8a5a00}
+.adms .vd .fail{background:#fdecee}.adms .vd .fail dd{color:#c22534}
+.adms .vd .none dd{color:var(--mute);font-weight:400}
 .adms .grid details summary{cursor:pointer;font-size:13px;color:var(--mute)}
 .adms .grid details ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;max-height:260px;overflow:auto;font-size:13px;line-height:1.5}
 .adms .grid details li{overflow-wrap:anywhere}
