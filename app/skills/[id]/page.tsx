@@ -5,6 +5,7 @@ import Thumb from '@/components/Thumb';
 import Copy from '@/components/Copy';
 import TrySkill from '@/components/TrySkill';
 import { AiButtons } from '@/components/RecipeParts';
+import SkillCheck from '@/components/SkillCheck';
 import AdminSkillLink from '@/components/AdminSkillLink';
 import { Ages } from '@/components/AdminEvals';
 import { allRecipes, counts, profileNames, starData } from '@/lib/db';
@@ -149,6 +150,8 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
             </section>
           )}
 
+          {meta?.chk?.v === CHK_V && !!meta.chk.skills && <SkillCheck meta={meta} />}
+
           {r.sk.length > 0 && (
             <section>
               <h2>설치해서 계속 쓰기</h2>
@@ -165,19 +168,6 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
         </div>
 
         <div className="skside">
-          {meta?.chk?.v === CHK_V && !!meta.chk.skills && (
-            <div className={'chk' + (meta.chk.bad.length ? ' warn' : '')}>
-              <h2>설치 전 확인</h2>
-              <ul>
-                <li><span>주의할 명령</span><b>{meta.chk.bad.length ? '있음' : '못 찾음'}</b></li>
-                {meta.chk.bad.map((b) => <li key={b} className="b">{b}</li>)}
-                <li><span>실행 파일</span><b>{meta.chk.scripts ? `${meta.chk.scripts}개` : '없음'}</b></li>
-                <li><span>인터넷 접속</span><b>{meta.chk.net ? '있음' : '못 찾음'}</b></li>
-                <li><span>계정·API 키</span><b>{meta.chk.key ? '필요할 수 있음' : '못 찾음'}</b></li>
-              </ul>
-              <small>{meta.chk.all > meta.chk.skills ? `스킬 ${meta.chk.all}개 중 ${meta.chk.skills}개` : meta.chk.all > 1 ? `스킬 ${meta.chk.all}개 전부` : ''} 자동 확인 · 안전 보증은 아니에요</small>
-            </div>
-          )}
           <dl className="facts">
             {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
             {r.need && <div className="wide"><dt>필요한 것</dt><dd>{r.need}</dd></div>}

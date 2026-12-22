@@ -992,15 +992,6 @@ a.skp .why{margin-top:6px;font-size:13px;line-height:1.55}
 @media(prefers-reduced-motion:reduce){.skp.wait{animation:none}}
 @media(max-width:1000px){.skcols>aside{order:-1}}
 /* 설치 전 확인 */
-.chk{background:var(--bg);border:1px solid var(--bd);padding:14px}
-.chk h2{margin:0 0 8px!important;font-size:15px!important;font-weight:800}
-.chk ul{list-style:none;margin:0;padding:0}
-.chk li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:13px;line-height:1.5}
-.chk li span{color:var(--mute)}
-.chk li.b{padding:0 0 6px;color:var(--rk);font-weight:700}
-.chk.warn{border-color:var(--rk)}
-.chk.warn li:first-child b{color:var(--rk)}
-.chk small{display:block;margin-top:6px;font-size:12px;line-height:1.5;color:var(--mute)}
 .ckl{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
 .ckl a{display:flex;flex-direction:column;gap:4px;padding:16px;background:var(--bg);border:1px solid var(--bd);color:var(--ink);min-width:0}
 .ckl a:hover{border-color:var(--ink);text-decoration:none}
@@ -1071,3 +1062,18 @@ html{scrollbar-gutter:stable}
 .adms .pg i{font-style:normal;color:var(--mute);padding:0 6px}
 @media(max-width:600px){.adms .seg{display:grid;grid-template-columns:1fr 1fr;width:100%}.adms .run{margin-left:auto}.adms .bar input[type=search]{flex-basis:100%;max-width:none}.adms .bar select{flex:1 1 40%;min-width:0}}
 .adms .whyl b{margin-right:6px}.adms .whyl .fail{color:#c22534}.adms .whyl .warn{color:#8a5a00}
+/* 설치 전 확인 */
+.safe{padding:20px;border:1px solid #e3e6ea;border-top:4px solid #1b7a3d;background:var(--bg)}
+.safe.look{border-top-color:#d98a00}
+.safe.bad{border-top-color:#c22534}
+.safe .v{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.4;color:#1b7a3d}
+.safe.look .v{color:#8a5a00}
+.safe.bad .v{color:#c22534}
+.safe h3{margin:18px 0 6px;font-size:14px;font-weight:700;color:var(--ink)}
+.safe ul{margin:0;padding:0 0 0 18px;font-size:15px;line-height:1.6;color:#333a45}
+.safe li+li{margin-top:4px}
+.safe .why{margin-top:10px}
+.safe details{margin-top:14px}
+.safe summary{cursor:pointer;font-size:14px;font-weight:700}
+.safe small{display:block;margin-top:16px;font-size:13px;line-height:1.6;color:#6b7480}
+.skl .cmd code{white-space:normal;overflow-wrap:anywhere}

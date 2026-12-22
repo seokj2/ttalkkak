@@ -4,6 +4,7 @@ import { PICKS } from '@/lib/picks';
 import { SKILL_CATS } from '@/lib/seed';
 import type { AiCheck } from '@/lib/skillmeta';
 import type { Ext } from '@/lib/audits';
+import { failed, noReason, shortName as short } from '@/lib/extrule';
 
 type Row = {
   id: string; r: string; ko: string; about?: string; use?: string[]; need?: string; cat: string; kw: string; st: number;
@@ -18,10 +19,6 @@ const CATS = SKILL_CATS.filter((c) => c !== '전체');
 const PER = 24;
 const TOPIC = /trad(e|er|ing)|주식|매매|captcha|bypass|crack|red ?team|offensive|exploit|bug ?hunt|ctf|scrap|공격|해킹|사주|명반|자미두수|연애/i;
 const VERDICT: Record<string, string> = { ok: '문제없음', caution: '주의', danger: '위험', unknown: '확인 못 함' };
-const short = (n: string) => n.replace('Gen Agent Trust Hub', 'Gen');
-const failers = (e?: Ext) => Object.entries(e?.by || {}).filter(([, x]) => x.fail > 0).map(([n]) => short(n));
-// 두 업체 이상이 실패로 봤거나, 악성 주소·파일 목록을 가진 Gen·Socket 이 심각하다고 하면 다시 확인
-const failed = (e?: Ext) => failers(e).length >= 2 || (e?.flags || []).some((f) => f.status === 'fail' && /^(Gen|Socket)/.test(f.by) && f.risk === 'CRITICAL');
 
 // 바로 공개하지 못하는 이유. 하나도 없어야 '공개 가능'
 const WHY = ['위험', '주의', '외부 업체 실패', '위험한 명령', '확인 못 함', '검사 전', '민감한 주제', '라이선스 없음', '오래됨'];
@@ -100,7 +97,7 @@ function Card({ it, tab, sel, onSel, reload }: { it: Item; tab: Tab; sel: boolea
     reload();
   };
   const ack = async () => { setBusy(true); await post('/api/admin/skills/audit', { r: row.r }, 'PATCH'); setBusy(false); reload(); };
-  const ko = (ext?.ko || []).filter((f) => !f.text.startsWith('업체가 자세한 이유를 적지')), notes = (ai?.findings?.length || 0) + ko.length;
+  const ko = (ext?.ko || []).filter((f) => !noReason(f.text)), notes = (ai?.findings?.length || 0) + ko.length;
   if (edit) return <li className="wide"><Editor row={row} onDone={() => { setEdit(false); reload(); }} /></li>;
   return (
     <li className={sel ? 'on' : ''}>
