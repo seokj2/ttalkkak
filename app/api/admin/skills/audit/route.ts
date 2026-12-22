@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 import { isAdmin } from '@/lib/isadmin';
 import { admin } from '@/lib/sbadmin';
-import { auditMany, EXT_V, type Ext } from '@/lib/audits';
+import { auditMany, explain, EXT_V, type Ext } from '@/lib/audits';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -11,7 +11,7 @@ const parse = (v: unknown) => { try { return (typeof v === 'string' ? JSON.parse
 
 export async function POST(req: Request) {
   if (!(await isAdmin())) return NextResponse.json({ ok: false }, { status: 403 });
-  const b = (await req.json().catch(() => ({}))) as { skip?: string[] };
+  const b = (await req.json().catch(() => ({}))) as { explain?: boolean; skip?: string[] };
   const skip = new Set((Array.isArray(b.skip) ? b.skip : []).map((x) => String(x).toLowerCase()));
   const sb = admin();
   if (!sb) return NextResponse.json({ ok: false }, { status: 500 });
@@ -23,28 +23,44 @@ export async function POST(req: Request) {
     wait.push(...(data || []));
     if ((data || []).length < 1000) break;
   }
-  const todo = [
+  const every = [
     ...(live || []).map((x) => ({ repo: String(x.key).slice(10), live: true, ext: parse(x.value)?.ext })),
     ...wait.map((x) => ({ repo: String(x.r), live: false, ext: (x.checks as Has | null)?.ext })),
-  ].filter((x) => x.ext?.v !== EXT_V && !skip.has(x.repo.toLowerCase()));
-  const kind = new Map(todo.map((x) => [x.repo, x.live]));
+  ];
+  const kind = new Map(every.map((x) => [x.repo, x.live]));
+  const save = async (repo: string, ext: Ext) => {
+    // 저장 직전에 다시 읽어서, 그사이 다른 검사가 쓴 내용을 지우지 않음
+    if (kind.get(repo)) {
+      const k = 'skillmeta:' + repo;
+      const { data } = await sb.from('site_settings').select('value').eq('key', k).single();
+      const v = parse(data?.value);
+      if (!v) throw new Error('읽기 실패');
+      const { error } = await sb.from('site_settings').update({ value: { ...v, ext } }).eq('key', k);
+      if (error) throw new Error(error.message);
+    } else {
+      const { data } = await sb.from('skills_extra').select('checks').eq('r', repo).single();
+      const { error } = await sb.from('skills_extra').update({ checks: { ...((data?.checks as object) || {}), ext } }).eq('r', repo).eq('status', 'pending');
+      if (error) throw new Error(error.message);
+    }
+  };
+  if (b.explain) {
+    // 2단계: 걸린 이유를 우리말로. 실패가 있는 것부터
+    const fails = (x: Ext) => x.flags.filter((f) => f.status === 'fail').length;
+    const todo = every.filter((x) => x.ext?.v === EXT_V && x.ext.flags.length && !x.ext.ko && !skip.has(x.repo.toLowerCase())).sort((x, y) => Number(y.live) - Number(x.live) || fails(y.ext!) - fails(x.ext!));
+    const end = Date.now() + 30_000, errors: string[] = [], bad: string[] = [];
+    let i = 0, n = 0;
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while (i < todo.length && Date.now() < end) {
+        const { repo, ext } = todo[i++];
+        try { const ko = await explain(repo, ext!); if (!ko) throw new Error('답 없음'); await save(repo, { ...ext!, ko }); n++; } catch (e) { bad.push(repo); errors.push(String((e as Error).message).slice(0, 120)); }
+      }
+    }));
+    return NextResponse.json({ ok: true, n, bad, errors: errors.slice(0, 3), left: todo.length - n });
+  }
+  const todo = every.filter((x) => x.ext?.v !== EXT_V && !skip.has(x.repo.toLowerCase()));
   const tried = todo.slice(0, 40).map((x) => x.repo);
   try {
-    const r = await auditMany(tried, async (repo, ext) => {
-      // 저장 직전에 다시 읽어서, 그사이 다른 검사가 쓴 내용을 지우지 않음
-      if (kind.get(repo)) {
-        const k = 'skillmeta:' + repo;
-        const { data } = await sb.from('site_settings').select('value').eq('key', k).single();
-        const v = parse(data?.value);
-        if (!v) throw new Error('읽기 실패');
-        const { error } = await sb.from('site_settings').update({ value: { ...v, ext } }).eq('key', k);
-        if (error) throw new Error(error.message);
-      } else {
-        const { data } = await sb.from('skills_extra').select('checks').eq('r', repo).single();
-        const { error } = await sb.from('skills_extra').update({ checks: { ...((data?.checks as object) || {}), ext } }).eq('r', repo).eq('status', 'pending');
-        if (error) throw new Error(error.message);
-      }
-    });
+    const r = await auditMany(tried, save);
     return NextResponse.json({ ok: true, ...r, left: todo.length - r.n });
   } catch (e) { return NextResponse.json({ ok: false, error: String((e as Error).message).slice(0, 200) }, { status: 502 }); }
 }

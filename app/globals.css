@@ -1017,6 +1017,7 @@ a.skp .why{margin-top:6px;font-size:13px;line-height:1.55}
 .lk button{border:1px solid var(--bd);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;font-weight:600;min-height:48px;padding:10px 12px;text-align:left}
 .lk button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--on)}
 .skipb{display:block;margin:12px auto 0;border:0;background:none;color:var(--mute);font:inherit;font-size:14px;min-height:40px}
+html{scrollbar-gutter:stable}
 /* 관리자 스킬 */
 .adms{scroll-margin-top:12px}
 .adms .top,.adms .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
@@ -1069,3 +1070,4 @@ a.skp .why{margin-top:6px;font-size:13px;line-height:1.55}
 .adms .pg button[aria-current]{background:#16181d;color:#c6f432;font-weight:700}
 .adms .pg i{font-style:normal;color:var(--mute);padding:0 6px}
 @media(max-width:600px){.adms .seg{display:grid;grid-template-columns:1fr 1fr;width:100%}.adms .run{margin-left:auto}.adms .bar input[type=search]{flex-basis:100%;max-width:none}.adms .bar select{flex:1 1 40%;min-width:0}}
+.adms .whyl b{margin-right:6px}.adms .whyl .fail{color:#c22534}.adms .whyl .warn{color:#8a5a00}

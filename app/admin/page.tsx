@@ -33,7 +33,7 @@ function Admin() {
   const shown = (rows || []).filter((r) => all || r.kind === 'reel');
   const tone = (r: Row) => (r.err && r.err !== 'text ok' ? 'bad' : r.result.startsWith('ㄸㄲ') || (r.result.startsWith('스킬:')) ? 'ok' : 'none');
   return (
-    <div className="wrap cols" style={{ gridTemplateColumns: 'minmax(0,1fr)', maxWidth: tab === 'skill' ? undefined : 820 }}><div className="col">
+    <div className="wrap cols" style={{ gridTemplateColumns: 'minmax(0,1fr)' }}><div className="col">
       <div className="admtabs" role="tablist">
         <button role="tab" aria-selected={tab === 'dm'} onClick={() => setTab('dm')}>인스타 DM</button>
         <button role="tab" aria-selected={tab === 'verify'} onClick={() => setTab('verify')}>릴스 검증</button>

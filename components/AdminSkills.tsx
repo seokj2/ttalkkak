@@ -100,7 +100,7 @@ function Card({ it, tab, sel, onSel, reload }: { it: Item; tab: Tab; sel: boolea
     reload();
   };
   const ack = async () => { setBusy(true); await post('/api/admin/skills/audit', { r: row.r }, 'PATCH'); setBusy(false); reload(); };
-  const notes = (ai?.findings?.length || 0) + (ext?.flags.length || 0);
+  const ko = ext?.ko || [], notes = (ai?.findings?.length || 0) + ko.length;
   if (edit) return <li className="wide"><Editor row={row} onDone={() => { setEdit(false); reload(); }} /></li>;
   return (
     <li className={sel ? 'on' : ''}>
@@ -118,10 +118,10 @@ function Card({ it, tab, sel, onSel, reload }: { it: Item; tab: Tab; sel: boolea
       {ext && <Vendors ext={ext} />}
       {!!notes && (
         <details>
-          <summary>지적 {notes}건</summary>
-          <ul>
-            {(ai?.findings || []).map((f, i) => <li key={'a' + i}>{f.ko}</li>)}
-            {(ext?.flags || []).map((f, i) => <li key={'e' + i}><a href={f.url} target="_blank" rel="noopener">{short(f.by)} {f.status === 'fail' ? '실패' : '주의'}</a> {f.skill}{f.note ? ` · ${f.note}` : ''}</li>)}
+          <summary>이유 {notes}개</summary>
+          <ul className="whyl">
+            {(ai?.findings || []).map((f, i) => <li key={'a' + i}><b className="warn">Claude</b>{f.ko}</li>)}
+            {ko.map((f, i) => <li key={'e' + i}><b className={f.status}>{short(f.by)}</b>{f.text} <a href={f.url} target="_blank" rel="noopener">{f.skill}</a></li>)}
           </ul>
         </details>
       )}
@@ -166,6 +166,20 @@ export default function AdminSkills({ focus }: { focus?: string }) {
     }
     load();
   };
+  const reasonsKo = async () => {
+    let n = 0;
+    const skip: string[] = [];
+    for (;;) {
+      setRun(`이유 정리하는 중 ${n}개`);
+      const j = await post('/api/admin/skills/audit', { explain: true, skip }).then((r) => r.json()).catch(() => null);
+      if (!j?.ok) { setRun(`이유 ${n}개 정리, 중간에 실패`); break; }
+      n += j.n;
+      skip.push(...j.bad);
+      if (!j.left || (!j.n && !j.bad.length)) { setRun(`이유 ${n}개 정리`); break; }
+      if (!j.n && skip.length > 20) { setRun(`이유 ${n}개 정리, 멈춤: ${j.errors[0] || ''}`); break; }
+    }
+    load();
+  };
   const audits = async () => {
     let n = 0;
     for (;;) {
@@ -173,7 +187,7 @@ export default function AdminSkills({ focus }: { focus?: string }) {
       const j = await fetch('/api/admin/skills/audit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.json()).catch(() => null);
       if (!j?.ok) { setRun(`외부 검사 ${n}개, 실패: ${j?.error || '연결'}`); break; }
       n += j.n;
-      if (!j.left) { setRun(`외부 검사 ${n}개 받음`); break; }
+      if (!j.left) { await reasonsKo(); return; }
       if (j.limited) { setRun(`외부 검사 ${n}개, 한도 대기 중`); await new Promise((r) => setTimeout(r, 61_000)); continue; }
       if (!j.n) { setRun(`외부 검사 ${n}개, 못 받은 것 ${j.left}개 (${j.errors?.[0] || ''})`); break; }
     }
