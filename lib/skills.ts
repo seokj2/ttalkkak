@@ -25,11 +25,27 @@ export const fromRow = (r: Record<string, unknown>): SkillRow => ({
 export async function dbSkills(status?: SkillRow['status']): Promise<SkillRow[]> {
   const sb = admin();
   if (!sb) return [];
-  let q = sb.from('skills_extra').select('*').order('created_at', { ascending: false }).limit(1000);
-  if (status) q = q.eq('status', status);
-  const { data, error } = await q;
-  if (error) return [];
-  return (data || []).map(fromRow);
+  const out: SkillRow[] = [];
+  // 한 번에 1000줄까지만 와서 나눠 읽음
+  for (let o = 0; ; o += 1000) {
+    let q = sb.from('skills_extra').select('*').order('created_at', { ascending: false }).order('id').range(o, o + 999);
+    if (status) q = q.eq('status', status);
+    const { data, error } = await q;
+    if (error) return out;
+    out.push(...(data || []).map(fromRow));
+    if ((data || []).length < 1000) return out;
+  }
+}
+
+/** 목록에서 뺀 저장소 이름만 */
+async function hiddenRepos(): Promise<Set<string>> {
+  const sb = admin(), out = new Set<string>();
+  if (!sb) return out;
+  for (let o = 0; ; o += 1000) {
+    const { data, error } = await sb.from('skills_extra').select('r').eq('status', 'rejected').order('id').range(o, o + 999);
+    for (const x of data || []) out.add(String(x.r).toLowerCase());
+    if (error || (data || []).length < 1000) return out;
+  }
 }
 
 // DB로 들어온 스킬 중 한국어 전용
@@ -37,15 +53,15 @@ const KR_REPOS = new Set(['epoko77-ai/im-not-ai']);
 
 /** 사이트에 보이는 스킬 전체 */
 export const allSkills = cache(async (): Promise<Skill[]> => {
-  const db = await dbSkills();
+  // 검토 대기 중인 것은 읽지 않음 (수백 개라 화면이 느려짐)
+  const [db, hidden] = await Promise.all([dbSkills('live'), hiddenRepos()]);
   const byRepo = new Map(db.map((d) => [d.r.toLowerCase(), d]));
-  const hidden = new Set(db.filter((d) => d.status === 'rejected').map((d) => d.r.toLowerCase()));
   const base = SKILLS.filter((s) => !hidden.has(s.r.toLowerCase())).map((s) => {
     const d = byRepo.get(s.r.toLowerCase());
-    return d && d.status === 'live' ? { ...s, ...strip(d), id: s.id, out: strip(d).out || s.out } : s;
+    return d ? { ...s, ...strip(d), id: s.id, out: strip(d).out || s.out } : s;
   });
   const known = new Set(SKILLS.map((s) => s.r.toLowerCase()));
-  const extra = db.filter((d) => d.status === 'live' && !known.has(d.r.toLowerCase())).map(strip);
+  const extra = db.filter((d) => !known.has(d.r.toLowerCase())).map(strip);
   return [...base, ...extra].map((s) => (s.kr || !KR_REPOS.has(s.r.toLowerCase()) ? s : { ...s, kr: true }));
 });
 

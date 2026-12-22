@@ -17,10 +17,15 @@ export async function POST(req: Request) {
   if (!sb) return NextResponse.json({ ok: false }, { status: 500 });
   // 공개된 스킬은 site_settings, 대기 중인 후보는 skills_extra 에 저장
   const { data: live } = await sb.from('site_settings').select('key,value').like('key', 'skillmeta:%').limit(1000);
-  const { data: wait } = await sb.from('skills_extra').select('r,checks').eq('status', 'pending').limit(1000);
+  const wait: { r: string; checks: unknown }[] = [];
+  for (let o = 0; ; o += 1000) {
+    const { data } = await sb.from('skills_extra').select('r,checks').eq('status', 'pending').order('id').range(o, o + 999);
+    wait.push(...(data || []));
+    if ((data || []).length < 1000) break;
+  }
   const todo = [
     ...(live || []).map((x) => ({ repo: String(x.key).slice(10), live: true, ext: parse(x.value)?.ext })),
-    ...(wait || []).map((x) => ({ repo: String(x.r), live: false, ext: (x.checks as Has | null)?.ext })),
+    ...wait.map((x) => ({ repo: String(x.r), live: false, ext: (x.checks as Has | null)?.ext })),
   ].filter((x) => x.ext?.v !== EXT_V && !skip.has(x.repo.toLowerCase()));
   const kind = new Map(todo.map((x) => [x.repo, x.live]));
   const tried = todo.slice(0, 40).map((x) => x.repo);

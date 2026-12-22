@@ -67,6 +67,17 @@ function front(md: string) {
 
 const RISKY = /(curl[^\n|]*\|\s*(ba)?sh|wget[^\n|]*\|\s*(ba)?sh|rm\s+-rf\s+[~/]|base64\s+-d[^\n]*\|\s*(ba)?sh|eval\s*\(\s*atob)/i;
 
+/** 이미 있는 저장소 전부. 하나라도 빠지면 있던 것을 덮어쓰게 되므로 다 못 읽으면 null */
+async function haveRepos(): Promise<string[] | null> {
+  const out: string[] = [];
+  for (let o = 0; ; o += 1000) {
+    const { data, error } = await admin()!.from('skills_extra').select('r').order('id').range(o, o + 999);
+    if (error) return null;
+    out.push(...(data || []).map((x) => String(x.r).toLowerCase()));
+    if ((data || []).length < 1000) return out;
+  }
+}
+
 async function treePaths(repo: Repo) {
   const tr = await fetch(`${GH}/repos/${repo.full_name}/git/trees/${repo.default_branch || 'HEAD'}?recursive=1`, { headers: gh(), cache: 'no-store' });
   if (!tr.ok) return null;
@@ -149,8 +160,9 @@ export type Given = { name: string; meta?: Repo; paths?: string[] };
 export async function collectRepos(list: Given[], force = true) {
   const sb = admin();
   if (!sb) return { error: 'no db' };
-  const { data: have } = await sb.from('skills_extra').select('r');
-  const seed = new Set([...SKILLS.map((s) => s.r.toLowerCase()), ...((have || []) as { r: string }[]).map((x) => x.r.toLowerCase())]);
+  const have = await haveRepos();
+  if (!have) return { error: 'db' };
+  const seed = new Set([...SKILLS.map((s) => s.r.toLowerCase()), ...have]);
   const done: { r: string; status: string }[] = [];
   const left: string[] = [];
   for (const g of list) {
@@ -177,8 +189,9 @@ export async function collectRepos(list: Given[], force = true) {
 export async function collect(limit = 6) {
   const sb = admin();
   if (!sb) return { error: 'no db' };
-  const { data: have } = await sb.from('skills_extra').select('r');
-  const known = new Set([...SKILLS.map((s) => s.r.toLowerCase()), ...((have || []) as { r: string }[]).map((x) => x.r.toLowerCase())]);
+  const have = await haveRepos();
+  if (!have) return { error: 'db' };
+  const known = new Set([...SKILLS.map((s) => s.r.toLowerCase()), ...have]);
   const fresh = (await search(known)).filter((r) => !known.has(r.full_name.toLowerCase()));
   const done: { r: string; status: string }[] = [];
   const start = Date.now();

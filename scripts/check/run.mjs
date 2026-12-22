@@ -125,7 +125,15 @@ const run = promisify(execFile);
 async function load(repo, extra) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repo-')), tgz = dir + '.tgz';
   try {
-    const r = await fetch(`https://api.github.com/repos/${repo}/tarball/HEAD`, { headers: gh, signal: AbortSignal.timeout(240_000) });
+    let r;
+    for (let i = 0; ; i++) {
+      r = await fetch(`https://api.github.com/repos/${repo}/tarball/HEAD`, { headers: gh, signal: AbortSignal.timeout(240_000) });
+      // 깃허브 시간당 한도에 걸리면 풀릴 때까지 기다림
+      if (![403, 429].includes(r.status) || r.headers.get('x-ratelimit-remaining') !== '0' || i >= 3) break;
+      const ms = Math.min(Math.max(Number(r.headers.get('x-ratelimit-reset')) * 1000 - Date.now(), 10_000) + 5000, 3600_000);
+      console.log(repo, '깃허브 한도, 대기', Math.round(ms / 60_000) + '분');
+      await wait(ms);
+    }
     if (!r.ok) return null;
     await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(tgz));
     await run('tar', ['-xzf', tgz, '-C', dir, '--strip-components=1', '--no-same-owner', '--no-same-permissions'], { maxBuffer: 1 << 26 });
