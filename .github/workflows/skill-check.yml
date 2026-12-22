@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'test = 견본 채점, run = 실제 저장소'
+        description: 'test = 견본 채점, run = 사이트에 있는 스킬, cand = 새 후보(검토 대기로만 저장)'
         type: choice
-        options: [test, run]
+        options: [test, run, cand]
         default: test
       limit:
         description: '검사할 저장소 개수'
@@ -17,7 +17,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: skill-check
+  group: skill-check-${{ inputs.mode }}
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -36,10 +36,10 @@ jobs:
           MODE: test
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - name: 실제 검사
-        if: ${{ inputs.mode == 'run' }}
+        if: ${{ inputs.mode != 'test' }}
         run: node scripts/check/run.mjs
         env:
-          MODE: run
+          MODE: ${{ inputs.mode }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SUPABASE_URL: https://mqwlbwnbyvitpyepbklt.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
