@@ -15,7 +15,7 @@ export default async function Home() {
     <div className="wrap home">
       <section className="hero">
         <h1>지금 난리난 <span className="a-press">ㄸㄲ</span></h1>
-        <p>해줘.</p>
+        <p>이거 해줘.</p>
       </section>
       <Suspense><Feed list={list} names={names} skills={SKILLS} stats={cs} /></Suspense>
       <section className="hotsk">
