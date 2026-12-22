@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { PICKS } from '@/lib/picks';
 import { SKILL_CATS } from '@/lib/seed';
 import type { AiCheck } from '@/lib/skillmeta';
@@ -8,62 +8,37 @@ import type { Ext } from '@/lib/audits';
 type Row = {
   id: string; r: string; ko: string; about?: string; use?: string[]; need?: string; cat: string; kw: string; st: number;
   sk: [string, string][]; status: 'live' | 'pending' | 'rejected'; source?: string;
-  checks?: { license?: string | null; pushedDays?: number; beginner?: number; risky?: boolean; skillMd?: number; ok?: boolean; ai?: AiCheck; ext?: Ext; scan?: { rec?: string; score?: number; error?: string; failed?: string[]; top?: [string, number][]; skills?: number; total?: number } };
+  checks?: { license?: string | null; pushedDays?: number; beginner?: number; risky?: boolean; skillMd?: number; ok?: boolean; ai?: AiCheck; ext?: Ext };
 };
+type Live = { r: string; ext?: Ext; ai?: AiCheck };
+type Item = { row: Row; ai?: AiCheck; ext?: Ext; why: string[] };
+type Tab = 'ready' | 'look' | 'again' | 'live';
 
 const CATS = SKILL_CATS.filter((c) => c !== '전체');
-const SKIP = /trad(e|er|ing)|주식|매매|captcha|bypass|crack|red ?team|offensive|exploit|bug ?hunt|ctf|scrap|공격|해킹|사주|명반|자미두수|연애/i;
-
-// 자동 검사를 통과한 대기 스킬을 골라서 한 번에 공개
-function Bulk({ rows, reload }: { rows: Row[]; reload: () => void }) {
-  const [sel, setSel] = useState<Set<string>>(() => new Set(rows.filter((r) => !SKIP.test(r.r + ' ' + r.ko + ' ' + (r.about || ''))).map((r) => r.r)));
-  const [busy, setBusy] = useState('');
-  const go = async () => {
-    const list = rows.filter((r) => sel.has(r.r));
-    for (const [i, r] of list.entries()) {
-      setBusy(`${i + 1}/${list.length} 공개 중`);
-      await fetch('/api/admin/skills', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ row: r, status: 'live' }) });
-    }
-    setBusy('');
-    reload();
-  };
-  return (
-    <details className="bulk">
-      <summary>자동 검사 통과 {rows.length}개 골라서 한 번에 공개</summary>
-      <ul>
-        {rows.map((r) => (
-          <li key={r.r}><label><input type="checkbox" checked={sel.has(r.r)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(r.r); else n.delete(r.r); setSel(n); }} /> <b>{r.r}</b> <span>{r.ko}</span></label></li>
-        ))}
-      </ul>
-      <button className="btn" disabled={!!busy || !sel.size} onClick={go}>{busy || `선택한 ${sel.size}개 공개`}</button>
-    </details>
-  );
-}
-
+const PER = 24;
+const TOPIC = /trad(e|er|ing)|주식|매매|captcha|bypass|crack|red ?team|offensive|exploit|bug ?hunt|ctf|scrap|공격|해킹|사주|명반|자미두수|연애/i;
 const VERDICT: Record<string, string> = { ok: '문제없음', caution: '주의', danger: '위험', unknown: '확인 못 함' };
+const short = (n: string) => n.replace('Gen Agent Trust Hub', 'Gen');
+const failers = (e?: Ext) => Object.entries(e?.by || {}).filter(([, x]) => x.fail > 0).map(([n]) => short(n));
 // 두 업체 이상이 실패로 봤거나, 악성 주소·파일 목록을 가진 Gen·Socket 이 심각하다고 하면 다시 확인
-const failed = (e?: Ext) => Object.values(e?.by || {}).filter((x) => x.fail > 0).length >= 2 || (e?.flags || []).some((f) => f.status === 'fail' && /^(Gen|Socket)/.test(f.by) && f.risk === 'CRITICAL');
-// 우리 규칙·Claude·외부 업체를 모두 통과한 것만 한 번에 공개할 수 있음. 새 검사를 안 거친 것은 하나씩만
-const passed = (r: Row) => !!r.checks?.ok && r.checks.ai?.verdict === 'ok' && !failed(r.checks.ext);
+const failed = (e?: Ext) => failers(e).length >= 2 || (e?.flags || []).some((f) => f.status === 'fail' && /^(Gen|Socket)/.test(f.by) && f.risk === 'CRITICAL');
 
-function Found({ ai, ext }: { ai?: { verdict?: string; findings?: AiCheck['findings'] }; ext?: Ext }) {
-  const names = Object.entries(ext?.by || {});
-  return (
-    <>
-      <div className="chips">
-        {ai && <span className={ai.verdict === 'ok' ? '' : 'no'}>Claude {VERDICT[ai.verdict || ''] || ai.verdict}</span>}
-        {ext && !ext.seen && <span>외부 검사 없음</span>}
-        {names.map(([n, x]) => <span key={n} className={x.fail || x.warn ? 'no' : ''}>{n} {x.fail ? `실패 ${x.fail}` : x.warn ? `주의 ${x.warn}` : '통과'} / {x.pass + x.warn + x.fail}</span>)}
-      </div>
-      {(!!ai?.findings?.length || !!ext?.flags.length) && (
-        <ul className="found">
-          {(ai?.findings || []).map((f, i) => <li key={'a' + i}>{f.ko} <small className="mono">{f.file}</small></li>)}
-          {(ext?.flags || []).map((f, i) => <li key={'e' + i}><a href={f.url} target="_blank" rel="noopener">{f.by}</a> {f.status === 'fail' ? '실패' : '주의'} · {f.skill}{f.note ? ` · ${f.note}` : ''}</li>)}
-        </ul>
-      )}
-    </>
-  );
+// 바로 공개하지 못하는 이유. 하나도 없어야 '공개 가능'
+const WHY = ['위험', '주의', '외부 업체 실패', '위험한 명령', '확인 못 함', '검사 전', '민감한 주제', '라이선스 없음', '오래됨'];
+function reasons(r: Row): string[] {
+  const c = r.checks || {}, v = c.ai?.verdict as string | undefined, out: string[] = [];
+  if (v === 'danger') out.push('위험');
+  if (v === 'caution') out.push('주의');
+  if (failed(c.ext)) out.push('외부 업체 실패');
+  if (c.risky) out.push('위험한 명령');
+  if (v === 'unknown') out.push('확인 못 함');
+  if (!v || !c.ext) out.push('검사 전');
+  if (TOPIC.test(r.r + ' ' + r.ko + ' ' + (r.about || ''))) out.push('민감한 주제');
+  if (!c.license || c.license === 'NOASSERTION') out.push('라이선스 없음');
+  if ((c.pushedDays ?? 0) > 180) out.push('오래됨');
+  return out;
 }
+const post = (url: string, body: unknown, method = 'POST') => fetch(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
 function Editor({ row, onDone }: { row: Row; onDone: () => void }) {
   const [v, setV] = useState(row);
@@ -97,53 +72,69 @@ function Editor({ row, onDone }: { row: Row; onDone: () => void }) {
   );
 }
 
-function Card({ row, reload, open }: { row: Row; reload: () => void; open?: boolean }) {
-  const [edit, setEdit] = useState(!!open);
+function Card({ it, tab, sel, onSel, reload }: { it: Item; tab: Tab; sel: boolean; onSel: (on: boolean) => void; reload: () => void }) {
+  const { row, ai, ext, why } = it;
+  const [edit, setEdit] = useState(false);
+  const [busy, setBusy] = useState(false);
   const set = async (status: Row['status']) => {
-    await fetch('/api/admin/skills', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ row, status }) });
+    setBusy(true);
+    // 다시 확인할 것에는 이름만 있어서 전체 내용을 먼저 받음
+    const full = row.id ? row : (await fetch('/api/admin/skills?r=' + encodeURIComponent(row.r)).then((r) => r.json()).catch(() => null))?.row;
+    if (full) await post('/api/admin/skills', { row: full, status });
+    setBusy(false);
     reload();
   };
-  const c = row.checks || {};
+  const ack = async () => { setBusy(true); await post('/api/admin/skills/audit', { r: row.r }, 'PATCH'); setBusy(false); reload(); };
+  const bad = failers(ext), warn = Object.values(ext?.by || {}).some((x) => x.warn > 0);
+  const notes = (ai?.findings?.length || 0) + (ext?.flags.length || 0);
+  if (edit) return <li className="wide"><Editor row={row} onDone={() => { setEdit(false); reload(); }} /></li>;
   return (
-    <li>
-      <div className="skh">
-        <a href={'https://github.com/' + row.r} target="_blank" rel="noopener" className="mono">{row.r}</a>
-        <span className="sub">별 {row.st.toLocaleString()}</span>
+    <li className={sel ? 'on' : ''}>
+      <div className="h">
+        {tab === 'ready' && <input type="checkbox" aria-label={row.r + ' 선택'} checked={sel} onChange={(e) => onSel(e.target.checked)} />}
+        <a href={'https://github.com/' + row.r} target="_blank" rel="noopener" title={row.r}>{row.r}</a>
+        {!!row.st && <span>★ {row.st >= 1000 ? (row.st / 1000).toFixed(1) + 'k' : row.st}</span>}
       </div>
-      {edit ? <Editor row={row} onDone={() => { setEdit(false); reload(); }} /> : (
-        <>
-          <p className="ko">{row.ko || '-'}</p>
-          {row.about && <p className="ab">{row.about}</p>}
-          {row.source === 'github' && (
-            <div className="chips">
-              <span className={c.license ? '' : 'no'}>라이선스 {c.license || '없음'}</span>
-              <span className={(c.pushedDays ?? 999) <= 180 ? '' : 'no'}>{c.pushedDays ? `${c.pushedDays}일 전 수정` : '오늘 수정'}</span>
-              <span className={(c.beginner ?? 0) >= 0.5 ? '' : 'no'}>초보자 {Math.round((c.beginner ?? 0) * 10) / 10}</span>
-              {c.risky && <span className="no">위험한 명령 있음</span>}
-              {c.scan && (c.scan.error || c.scan.failed?.length
-                ? <span className="no">보안 검사 덜 됨</span>
-                : <span className={c.scan.rec === 'DO_NOT_INSTALL' ? 'no' : ''} title={(c.scan.top || []).map(([k, n]) => `${k} ${n}`).join(', ')}>보안 위험 {c.scan.score}점 ({c.scan.skills}/{c.scan.total}개 검사)</span>)}
-            </div>
-          )}
-          {(c.ai || c.ext) && <Found ai={c.ai} ext={c.ext} />}
-          <div className="acts">
-            {row.status !== 'live' && <button className="btn" onClick={() => set('live')}>공개</button>}
-            <button onClick={() => setEdit(true)}>고치기</button>
-            {row.status === 'live' ? <button onClick={() => set('rejected')}>내리기</button> : <button onClick={() => set('rejected')}>빼기</button>}
-          </div>
-        </>
+      {row.ko && <p>{row.ko}</p>}
+      <div className="tags">
+        {row.cat && <span>{row.cat}</span>}
+        {ai && <span className={ai.verdict === 'ok' ? '' : 'no'}>Claude {VERDICT[ai.verdict] || ai.verdict}</span>}
+        {ext && <span className={bad.length ? 'no' : ''}>{bad.length ? `${bad.join('·')} 실패` : !ext.seen ? '외부 검사 없음' : warn ? '외부 일부 주의' : '외부 모두 통과'}</span>}
+        {why.filter((w) => !['주의', '위험', '확인 못 함', '외부 업체 실패'].includes(w)).map((w) => <span key={w} className="no">{w}</span>)}
+      </div>
+      {!!notes && (
+        <details>
+          <summary>지적 {notes}건</summary>
+          <ul>
+            {(ai?.findings || []).map((f, i) => <li key={'a' + i}>{f.ko}</li>)}
+            {(ext?.flags || []).map((f, i) => <li key={'e' + i}><a href={f.url} target="_blank" rel="noopener">{short(f.by)} {f.status === 'fail' ? '실패' : '주의'}</a> {f.skill}{f.note ? ` · ${f.note}` : ''}</li>)}
+          </ul>
+        </details>
       )}
+      <div className="acts">
+        {row.status === 'pending' && <button className="pri" disabled={busy} onClick={() => set('live')}>공개</button>}
+        {tab === 'again' && <button disabled={busy} onClick={ack}>괜찮음</button>}
+        {!!row.id && <button disabled={busy} onClick={() => setEdit(true)}>고치기</button>}
+        <button disabled={busy} onClick={() => set('rejected')}>{row.status === 'live' ? '내리기' : '빼기'}</button>
+      </div>
     </li>
   );
 }
 
 export default function AdminSkills({ focus }: { focus?: string }) {
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [live, setLive] = useState<Live[]>([]);
   const [one, setOne] = useState<Row | null>(null);
   const [run, setRun] = useState('');
-  const [ext, setExt] = useState<{ r: string; ext: Ext; ai?: { verdict?: string } }[]>([]);
+  const [tab, setTab] = useState<Tab>('ready');
+  const [cat, setCat] = useState('');
+  const [why, setWhy] = useState('');
+  const [text, setText] = useState('');
+  const [page, setPage] = useState(0);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const q = useDeferredValue(text.trim().toLowerCase());
   const load = () => {
-    fetch('/api/admin/skills/audit').then((r) => r.json()).then((j) => setExt(j.rows || [])).catch(() => {});
+    fetch('/api/admin/skills/audit').then((r) => r.json()).then((j) => setLive(j.rows || [])).catch(() => {});
     fetch('/api/admin/skills').then((r) => r.json()).then((j) => setRows(j.rows || [])).catch(() => setRows([]));
     if (focus) fetch('/api/admin/skills?r=' + encodeURIComponent(focus)).then((r) => r.json()).then((j) => setOne(j.row || null));
   };
@@ -197,25 +188,79 @@ export default function AdminSkills({ focus }: { focus?: string }) {
     setRun(todo.length ? `추천 스킬 ${n}개 처리` : '추천 스킬 모두 등록됨');
     load();
   };
-  const bad = ext.filter((x) => failed(x.ext));
-  const pending = (rows || []).filter((r) => r.status === 'pending');
-  const auto = (rows || []).filter((r) => r.status === 'live' && r.source === 'github');
-  const edited = (rows || []).filter((r) => r.status === 'live' && r.source !== 'github');
+  const lists = useMemo(() => {
+    const all = rows || [], by = new Map(live.map((x) => [x.r.toLowerCase(), x]));
+    const wait = all.filter((r) => r.status === 'pending').map((row) => ({ row, ai: row.checks?.ai, ext: row.checks?.ext, why: reasons(row) }));
+    const mine = new Map(all.map((r) => [r.r.toLowerCase(), r]));
+    const stars = (a: Item, b: Item) => b.row.st - a.row.st;
+    const pub = all.filter((r) => r.status === 'live').map((row) => { const m = by.get(row.r.toLowerCase()); return { row, ai: m?.ai, ext: m?.ext, why: [] }; });
+    const again = live.filter((x) => failed(x.ext) && !x.ext?.ack && mine.get(x.r.toLowerCase())?.status !== 'rejected')
+      .map((x) => ({ row: mine.get(x.r.toLowerCase()) || ({ id: '', r: x.r, ko: '', cat: '', kw: '', st: 0, sk: [], status: 'live' } as Row), ai: x.ai, ext: x.ext, why: [] }));
+    return { ready: wait.filter((x) => !x.why.length).sort(stars), look: wait.filter((x) => x.why.length).sort(stars), again: again.sort(stars), live: pub.sort(stars) } as Record<Tab, Item[]>;
+  }, [rows, live]);
+  const base = lists[tab].filter((x) => !q || (x.row.r + ' ' + x.row.ko + ' ' + x.row.kw).toLowerCase().includes(q));
+  const inWhy = tab === 'look' && why ? base.filter((x) => x.why.includes(why)) : base;
+  const shown = cat ? inWhy.filter((x) => x.row.cat === cat) : inWhy;
+  const pages = Math.max(1, Math.ceil(shown.length / PER)), at = Math.min(page, pages - 1);
+  const view = shown.slice(at * PER, (at + 1) * PER);
+  const go = (n: number) => { setPage(n); document.getElementById('adms')?.scrollIntoView({ block: 'start' }); };
+  const pick = (t: Tab) => { setTab(t); setPage(0); setWhy(''); setCat(''); };
+  const picked = shown.filter((x) => sel.has(x.row.r));
+  const publish = async () => {
+    for (const [i, x] of picked.entries()) {
+      setRun(`공개하는 중 ${i + 1}/${picked.length}`);
+      await post('/api/admin/skills', { row: x.row, status: 'live' });
+    }
+    setRun(`${picked.length}개 공개`);
+    setSel(new Set());
+    load();
+  };
+  const busy = /중 /.test(run);
+  const near = Array.from({ length: pages }, (_, i) => i).filter((i) => i === 0 || i === pages - 1 || Math.abs(i - at) <= 2);
   return (
-    <>
-      <div className="skbar"><button onClick={collect} disabled={run.startsWith('수집 중')}>지금 수집</button><button onClick={audits} disabled={run.includes('중 ')}>외부 검사 받기</button><button onClick={picks} disabled={!rows || (!!run && run.includes('중 '))}>추천 스킬 등록</button>{run && <span className="sub">{run}</span>}</div>
-      {one && <><h3 className="skt">고치는 중</h3><ul className="sklist2"><Card key={one.r} row={one} reload={() => { setOne(null); load(); }} open /></ul></>}
-      {rows === null ? <p className="empty">불러오는 중</p> : (
-        <>
-          {bad.length > 0 && <><h3 className="skt">공개된 스킬 중 다시 확인할 것 {bad.length}</h3><ul className="sklist2">{bad.map((x) => <li key={x.r}><div className="skh"><a href={'https://github.com/' + x.r} target="_blank" rel="noopener" className="mono">{x.r}</a></div><Found ai={x.ai} ext={x.ext} /></li>)}</ul></>}
-          <h3 className="skt">확인 필요 {pending.length}</h3>
-          {pending.some(passed) && <Bulk rows={pending.filter(passed)} reload={load} />}
-          {pending.length ? <ul className="sklist2">{pending.map((r) => <Card key={r.r} row={r} reload={load} />)}</ul> : <p className="empty">없어요.</p>}
-          <h3 className="skt">공개됨 {auto.length}</h3>
-          {auto.length ? <ul className="sklist2">{auto.map((r) => <Card key={r.r} row={r} reload={load} />)}</ul> : <p className="empty">없어요.</p>}
-          {edited.length > 0 && <><h3 className="skt">직접 고친 스킬 {edited.length}</h3><ul className="sklist2">{edited.map((r) => <Card key={r.r} row={r} reload={load} />)}</ul></>}
-        </>
+    <div className="adms" id="adms">
+      {one && <ul className="grid"><li className="wide"><Editor row={one} onDone={() => { setOne(null); load(); }} /></li></ul>}
+      <div className="top">
+        <div className="seg" role="tablist">
+          {([['ready', '공개 가능'], ['look', '확인 필요'], ['again', '공개 중 재확인'], ['live', '공개됨']] as [Tab, string][]).map(([k, n]) => (
+            <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => pick(k)}>{n} <b>{rows ? lists[k].length : ''}</b></button>
+          ))}
+        </div>
+        <details className="run">
+          <summary>가져오기</summary>
+          <div><button onClick={collect} disabled={busy}>새 스킬 수집</button><button onClick={audits} disabled={busy}>외부 검사 받기</button><button onClick={picks} disabled={!rows || busy}>추천 스킬 등록</button></div>
+        </details>
+      </div>
+      <div className="bar">
+        <input type="search" placeholder="이름·설명 검색" value={text} onChange={(e) => { setText(e.target.value); setPage(0); }} />
+        <select aria-label="분류" value={cat} onChange={(e) => { setCat(e.target.value); setPage(0); }}>
+          <option value="">전체 분류 {inWhy.length}</option>
+          {CATS.map((c) => [c, inWhy.filter((x) => x.row.cat === c).length] as const).filter(([, n]) => n).map(([c, n]) => <option key={c} value={c}>{c} {n}</option>)}
+        </select>
+        {tab === 'look' && (
+          <select aria-label="이유" value={why} onChange={(e) => { setWhy(e.target.value); setPage(0); }}>
+            <option value="">전체 이유 {base.length}</option>
+            {WHY.map((w) => [w, base.filter((x) => x.why.includes(w)).length] as const).filter(([, n]) => n).map(([w, n]) => <option key={w} value={w}>{w} {n}</option>)}
+          </select>
+        )}
+        {tab === 'ready' && !!view.length && (
+          <>
+            <label><input type="checkbox" checked={view.every((x) => sel.has(x.row.r))} onChange={(e) => { const n = new Set(sel); for (const x of view) if (e.target.checked) n.add(x.row.r); else n.delete(x.row.r); setSel(n); }} /> 이 페이지 전체</label>
+            <button className="pri" disabled={!picked.length || busy} onClick={publish}>선택한 {picked.length}개 공개</button>
+          </>
+        )}
+        {run && <span className="sub">{run}</span>}
+      </div>
+      {rows === null ? <p className="empty">불러오는 중</p> : view.length ? (
+        <ul className="grid">{view.map((x) => <Card key={tab + x.row.r} it={x} tab={tab} sel={tab === 'ready' && sel.has(x.row.r)} onSel={(on) => { const n = new Set(sel); if (on) n.add(x.row.r); else n.delete(x.row.r); setSel(n); }} reload={load} />)}</ul>
+      ) : <p className="empty">없어요.</p>}
+      {pages > 1 && (
+        <nav className="pg" aria-label="페이지">
+          <button disabled={!at} onClick={() => go(at - 1)} aria-label="이전 페이지">‹</button>
+          {near.map((i, k) => <span key={i}>{k > 0 && i - near[k - 1] > 1 && <i>…</i>}<button aria-current={i === at ? 'page' : undefined} onClick={() => go(i)}>{i + 1}</button></span>)}
+          <button disabled={at === pages - 1} onClick={() => go(at + 1)} aria-label="다음 페이지">›</button>
+        </nav>
       )}
-    </>
+    </div>
   );
 }

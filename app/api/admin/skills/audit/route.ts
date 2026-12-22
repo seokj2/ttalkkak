@@ -53,6 +53,18 @@ export async function POST(req: Request) {
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ ok: false }, { status: 403 });
   const { data } = await admin()!.from('site_settings').select('key,value').like('key', 'skillmeta:%').limit(1000);
-  const rows = (data || []).map((x) => { const v = parse(x.value); return { r: String(x.key).slice(10), ext: v?.ext, ai: v?.ai as { verdict?: string } | undefined }; }).filter((x) => x.ext?.v === EXT_V);
+  const rows = (data || []).map((x) => { const v = parse(x.value); return { r: String(x.key).slice(10), ext: v?.ext, ai: v?.ai }; }).filter((x) => x.ext?.v === EXT_V);
   return NextResponse.json({ ok: true, rows });
+}
+
+/** 외부 업체 지적을 보고 괜찮다고 표시 */
+export async function PATCH(req: Request) {
+  if (!(await isAdmin())) return NextResponse.json({ ok: false }, { status: 403 });
+  const r = String(((await req.json().catch(() => ({}))) as { r?: string }).r || '').toLowerCase();
+  const sb = admin()!, key = 'skillmeta:' + r;
+  const { data } = await sb.from('site_settings').select('value').eq('key', key).maybeSingle();
+  const v = parse(data?.value);
+  if (!v?.ext) return NextResponse.json({ ok: false }, { status: 404 });
+  const { error } = await sb.from('site_settings').update({ value: { ...v, ext: { ...v.ext, ack: true } } }).eq('key', key);
+  return NextResponse.json({ ok: !error });
 }

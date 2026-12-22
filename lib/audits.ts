@@ -9,6 +9,7 @@ export type Ext = {
   total: number; // skills.sh 에 있는 스킬 수 (0이면 등록 안 됨)
   seen: number; // 결과를 받은 스킬 수
   by: Record<string, { pass: number; warn: number; fail: number }>;
+  ack?: boolean; // 관리자가 보고 괜찮다고 한 것
   flags: { skill: string; by: string; status: 'warn' | 'fail'; risk?: string; note?: string; url: string }[];
 };
 type Audit = { provider?: string; slug?: string; status?: string; summary?: string; riskLevel?: string };
