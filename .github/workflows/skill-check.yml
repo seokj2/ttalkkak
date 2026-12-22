@@ -10,10 +10,10 @@ on:
         default: test
       limit:
         description: '검사할 저장소 개수'
+        default: '30'
+      max_usd:
+        description: '이번에 쓸 수 있는 최대 금액(달러)'
         default: '10'
-      max_calls:
-        description: '저장소 하나에 Claude를 부를 최대 횟수'
-        default: '6'
 permissions:
   contents: read
 concurrency:
@@ -22,7 +22,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     environment: keys # 비밀 키는 준석님 승인 뒤에만 쓸 수 있음
-    timeout-minutes: 180
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,25 +30,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm i -g @anthropic-ai/claude-code
-      - name: Claude 로그인
-        env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: |
-          umask 077 && mkdir -p ~/.claude
-          python3 -c 'import json,os;json.dump({"claudeAiOauth":{"accessToken":os.environ["CLAUDE_CODE_OAUTH_TOKEN"].strip(),"refreshToken":"","expiresAt":4102444800000,"scopes":["user:inference"],"subscriptionType":"max"}},open(os.path.expanduser("~/.claude/.credentials.json"),"w"))'
-          echo '{"hasCompletedOnboarding":true}' > ~/.claude.json
       - name: 견본 채점
         run: node scripts/check/run.mjs
         env:
           MODE: test
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - name: 실제 검사
         if: ${{ inputs.mode == 'run' }}
         run: node scripts/check/run.mjs
         env:
           MODE: run
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SUPABASE_URL: https://mqwlbwnbyvitpyepbklt.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           LIMIT: ${{ inputs.limit }}
-          MAX_CALLS: ${{ inputs.max_calls }}
+          MAX_USD: ${{ inputs.max_usd }}
