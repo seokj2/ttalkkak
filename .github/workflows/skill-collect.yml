@@ -1,0 +1,56 @@
+# 별 많은 순서로 스킬 저장소를 찾아 보안 검사 + 한국어 설명을 붙여 "검토 대기"로만 저장 (자동 공개 없음, 직접 실행만)
+name: skill-collect
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: '처리할 최대 개수 (0이면 시간 될 때까지)'
+        default: '0'
+      min_stars:
+        description: '최소 별 개수'
+        default: '300'
+permissions:
+  contents: read
+concurrency:
+  group: skill-collect
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps: &steps
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
+      - name: 설치
+        run: |
+          npm i -g @anthropic-ai/claude-code
+          uv tool install --python 3.13 skillspector
+      - name: Claude 로그인
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          umask 077 && mkdir -p ~/.claude
+          python3 -c 'import json,os;json.dump({"claudeAiOauth":{"accessToken":os.environ["CLAUDE_CODE_OAUTH_TOKEN"],"refreshToken":"","expiresAt":4102444800000,"scopes":["user:inference"],"subscriptionType":"max"}},open(os.path.expanduser("~/.claude/.credentials.json"),"w"))'
+          echo '{"hasCompletedOnboarding":true}' > ~/.claude.json
+      - name: 수집
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SEED: data/seed.json
+          LIMIT: ${{ inputs.limit }}
+          MIN_STARS: ${{ inputs.min_stars }}
+          MINUTES: 325
+        run: node scripts/collect/run.mjs
+  second:
+    needs: first
+    if: ${{ success() && inputs.limit == '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps: *steps

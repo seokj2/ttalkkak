@@ -6,7 +6,7 @@ import { SKILL_CATS } from '@/lib/seed';
 type Row = {
   id: string; r: string; ko: string; about?: string; use?: string[]; need?: string; cat: string; kw: string; st: number;
   sk: [string, string][]; status: 'live' | 'pending' | 'rejected'; source?: string;
-  checks?: { license?: string | null; pushedDays?: number; beginner?: number; risky?: boolean; skillMd?: number; ok?: boolean };
+  checks?: { license?: string | null; pushedDays?: number; beginner?: number; risky?: boolean; skillMd?: number; ok?: boolean; scan?: { rec?: string; score?: number; error?: string; failed?: string[]; top?: [string, number][]; skills?: number; total?: number } };
 };
 
 const CATS = SKILL_CATS.filter((c) => c !== '전체');
@@ -93,6 +93,9 @@ function Card({ row, reload, open }: { row: Row; reload: () => void; open?: bool
               <span className={(c.pushedDays ?? 999) <= 180 ? '' : 'no'}>{c.pushedDays ? `${c.pushedDays}일 전 수정` : '오늘 수정'}</span>
               <span className={(c.beginner ?? 0) >= 0.5 ? '' : 'no'}>초보자 {Math.round((c.beginner ?? 0) * 10) / 10}</span>
               {c.risky && <span className="no">위험한 명령 있음</span>}
+              {c.scan && (c.scan.error || c.scan.failed?.length
+                ? <span className="no">보안 검사 덜 됨</span>
+                : <span className={c.scan.rec === 'DO_NOT_INSTALL' ? 'no' : ''} title={(c.scan.top || []).map(([k, n]) => `${k} ${n}`).join(', ')}>보안 위험 {c.scan.score}점 ({c.scan.skills}/{c.scan.total}개 검사)</span>)}
             </div>
           )}
           <div className="acts">
