@@ -197,9 +197,10 @@ async function real() {
   }
   log('\n| 저장소 | 별 | 훑은 파일 | 보낸 양 | 판정 | 내용 |\n|---|---|---|---|---|---|');
   for (const [n, m] of jobs.entries()) {
-    const res = m.packs.map((p, i) => { const g = got.get(`r${n}-${i}`); if (g?.type !== 'succeeded') { console.log(m.repo, JSON.stringify(g)?.slice(0, 300)); return null; } return read(g.message, p.body, true); });
+    const why = {};
+    const res = m.packs.map((p, i) => { const g = got.get(`r${n}-${i}`); if (g?.type !== 'succeeded') { console.log(m.repo, JSON.stringify(g)?.slice(0, 300)); return null; } const v = read(g.message, p.body, true); if (!v) why[g.message.stop_reason || '?'] = (why[g.message.stop_reason || '?'] || 0) + 1; return v; });
     const pct = `${Math.round((m.sent / Math.max(1, m.chars)) * 100)}%`;
-    if (res.some((r) => !r)) { log(`| ${m.repo} | ${m.st} | ${m.files} | ${pct} | 실패 ${res.filter((r) => !r).length}/${res.length} | |`); continue; }
+    if (res.some((r) => !r)) { log(`| ${m.repo} | ${m.st} | ${m.files} | ${pct} | 실패 ${res.filter((r) => !r).length}/${res.length} | ${JSON.stringify(why)} |`); continue; }
     const verdict = res.some((r) => r.verdict === 'danger') ? 'danger' : res.some((r) => r.verdict === 'caution') ? 'caution' : 'ok';
     const findings = res.flatMap((r) => r.findings).slice(0, 12);
     const ai = { v: V, verdict, findings, hash: m.hash, files: m.files, of: m.files, at: new Date().toISOString() };
