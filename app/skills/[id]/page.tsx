@@ -165,11 +165,11 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
         </div>
 
         <div className="skside">
-          {meta?.chk && (
+          {meta?.chk?.v === 2 && !!meta.chk.skills && (
             <div className={'chk' + (meta.chk.bad.length ? ' warn' : '')}>
               <h2>설치 전 확인</h2>
               <ul>
-                <li><span>위험한 명령</span><b>{meta.chk.bad.length ? '있음' : '못 찾음'}</b></li>
+                <li><span>주의할 명령</span><b>{meta.chk.bad.length ? '있음' : '못 찾음'}</b></li>
                 {meta.chk.bad.map((b) => <li key={b} className="b">{b}</li>)}
                 <li><span>실행 파일</span><b>{meta.chk.scripts ? `${meta.chk.scripts}개` : '없음'}</b></li>
                 <li><span>인터넷 접속</span><b>{meta.chk.net ? '있음' : '못 찾음'}</b></li>

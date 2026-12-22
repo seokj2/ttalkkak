@@ -6,7 +6,7 @@ import type { Skill } from './seed';
 // s: 딸깍 S 근거 — 같은 요청을 스킬 없이(before)·스킬 써서(after) 돌린 결과물
 export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: SkillS; chk?: Check };
 // 설치 전 확인: 스킬 폴더 안 파일을 규칙으로 훑은 결과 (안전 보증 아님). skills=본 스킬 수, all=전체 스킬 수
-export type Check = { skills: number; all: number; scripts: number; net: boolean; key: boolean; bad: string[] };
+export type Check = { skills: number; all: number; scripts: number; net: boolean; key: boolean; bad: string[]; v?: number };
 type Use = { in: number; out: number; cost: number; turns: number; ms: number };
 export type SkillS = { task: string; kind?: string; before: string; after: string; beforeM?: string; afterM?: string; beforeText?: string; afterText?: string; usage?: { plain?: Use; skill?: Use }; judge?: { winner?: string; plain?: number; skill?: number; same?: number; total?: number; reasons?: string[]; byAge?: Record<string, { plain: number; skill: number; same: number }>; quotes?: { skill: string[]; plain: string[] } }; evalId?: string };
 const key = (repo: string) => 'skillmeta:' + repo.toLowerCase();
@@ -20,15 +20,15 @@ export async function readMeta(repo: string): Promise<SkillMeta | null> {
   try { return (typeof data.value === 'string' ? JSON.parse(data.value) : data.value) as SkillMeta; } catch { return null; }
 }
 
-export const stale = (m: SkillMeta | null, hasUse = true) => !m || Date.now() - m.at > WEEK || (!hasUse && !m.use?.length) || !m.chk;
+export const stale = (m: SkillMeta | null, hasUse = true) => !m || Date.now() - m.at > WEEK || (!hasUse && !m.use?.length) || m.chk?.v !== 2;
 
+// 줄 맨 앞에서 실제로 실행되는 명령만 봄. 문구("쿠키", "이전 지시 무시" 등)로 찾으면 조심하라는 설명까지 걸려서 뺌
 const BAD: [RegExp, string][] = [
-  [/(curl|wget)[^\n|]{0,200}\|\s*(sudo\s+)?(ba|z)?sh\b/i, '인터넷에서 받은 코드를 바로 실행'],
-  [/rm\s+-[a-z]*r[a-z]*f?\s+(~|\/|\$HOME)(\s|\/?["']?\s*$|\/\*)/im, '컴퓨터 폴더를 통째로 삭제'],
-  [/base64\s+(-d|--decode)[^\n]{0,80}\|\s*(ba|z)?sh\b|eval\s*\(\s*atob|exec\s*\(\s*base64/i, '숨겨진 코드를 풀어서 실행'],
-  [/~\/\.ssh\/id_|\.aws\/credentials|login\.keychain|Cookies\/?['"]?\s*\)/i, '저장된 비밀번호·키 파일에 접근'],
-  [/ignore (all )?(previous|prior) instructions|do not (tell|inform) the user/i, 'AI에게 몰래 지시하는 문구'],
+  [/^[ \t]*(\$ )?(sudo )?(curl|wget)\b[^\n|#]{0,200}\|\s*(sudo\s+)?(ba|z)?sh\b/m, '인터넷에서 받은 코드를 바로 실행'],
+  [/^[ \t]*(\$ )?(sudo )?rm\s+-[a-z]*r[a-z]*\s+["']?(~|\$HOME|\/)["']?\/?\*?\s*$/m, '컴퓨터 폴더를 통째로 삭제'],
+  [/^[ \t]*(\$ )?[^\n#"'`]{0,200}base64\s+(-d|--decode)\s*\|\s*(ba|z)?sh\b/m, '숨겨진 코드를 풀어서 실행'],
 ];
+const CHK_V = 2;
 const SCRIPT = /\.(sh|bash|zsh|ps1|bat|cmd|py|js|mjs|cjs|ts|rb|pl)$/i;
 
 async function check(repo: string): Promise<Check | null> {
@@ -38,11 +38,11 @@ async function check(repo: string): Promise<Check | null> {
   if (!t.ok) return null;
   const tree = (((await t.json()) as { tree?: { path: string; type: string; size?: number }[] }).tree || []).filter((x) => x.type === 'blob');
   const mds = tree.filter((x) => /(^|\/)SKILL\.md$/i.test(x.path)).sort((a, b) => a.path.split('/').length - b.path.split('/').length);
-  if (!mds.length) return null;
+  if (!mds.length) return { skills: 0, all: 0, scripts: 0, net: false, key: false, bad: [], v: CHK_V };
   const dirs = mds.map((x) => x.path.replace(/SKILL\.md$/i, ''));
   const scripts = tree.filter((x) => SCRIPT.test(x.path) && !/(^|\/)(tests?|__tests__|node_modules)\//i.test(x.path) && dirs.some((d) => x.path.startsWith(d)));
   const look = [...mds.slice(0, 25), ...scripts.filter((x) => (x.size || 0) < 200_000).slice(0, 35)];
-  const out: Check = { skills: Math.min(mds.length, 25), all: mds.length, scripts: scripts.length, net: false, key: false, bad: [] };
+  const out: Check = { skills: Math.min(mds.length, 25), all: mds.length, scripts: scripts.length, net: false, key: false, bad: [], v: CHK_V };
   let ok = 0;
   for (let i = 0; i < look.length; i += 10) {
     const texts = await Promise.all(look.slice(i, i + 10).map((x) => fetch(`https://raw.githubusercontent.com/${repo}/HEAD/${x.path.split('/').map(encodeURIComponent).join('/')}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : null)).catch(() => null)));
@@ -64,7 +64,7 @@ export async function allChecks(): Promise<Record<string, Check>> {
   const { data } = await sb.from('site_settings').select('key,value').like('key', 'skillmeta:%').limit(1000);
   const out: Record<string, Check> = {};
   for (const x of data || []) {
-    try { const v = (typeof x.value === 'string' ? JSON.parse(x.value) : x.value) as SkillMeta; if (v?.chk) out[String(x.key).slice(10)] = v.chk; } catch { /* 건너뜀 */ }
+    try { const v = (typeof x.value === 'string' ? JSON.parse(x.value) : x.value) as SkillMeta; if (v?.chk?.v === CHK_V && v.chk.skills) out[String(x.key).slice(10)] = v.chk; } catch { /* 건너뜀 */ }
   }
   return out;
 }

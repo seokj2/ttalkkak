@@ -62,7 +62,7 @@ export default function Feed({ list, names, skills: SKILLS = SEED_SKILLS, stats,
                 <b>{k.ko}</b>
                 <small>{k.r} · ★ {fmtStars(stars[k.r] ?? k.st)}</small>
                 <span className="tg">
-                  {c.bad.length ? <i className="no">위험한 명령 있음</i> : <i className="ok">위험한 명령 못 찾음</i>}
+                  {c.bad.length ? <i className="no">주의할 명령 있음</i> : <i className="ok">주의할 명령 못 찾음</i>}
                   {!!c.scripts && <i>실행 파일 {c.scripts}개</i>}
                   {c.net && <i>인터넷 접속</i>}
                   {c.key && <i>계정·API 키</i>}
