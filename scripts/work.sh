@@ -10,6 +10,8 @@ case "$1" in
     m=$(git rev-parse FETCH_HEAD)
     c=$(git commit-tree "$m^{tree}" -p "$m" -m "$2")
     git push -qf origin "$c:refs/heads/$b" ;;
-  done) git push -q origin --delete "$b" ;;
+  done) # 가지를 main과 똑같이 맞추면 화면에서 사라짐
+    git fetch -q origin main
+    git push -qf origin "$(git rev-parse FETCH_HEAD):refs/heads/$b" ;;
   *) echo "start 또는 done"; exit 1 ;;
 esac
