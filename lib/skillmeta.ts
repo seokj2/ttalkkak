@@ -9,6 +9,7 @@ export type SkillMeta = { not: string[]; use?: string[]; license: string | null;
 export type Check = { skills: number; all: number; scripts: number; net: boolean; key: boolean; bad: string[]; v?: number };
 type Use = { in: number; out: number; cost: number; turns: number; ms: number };
 export type SkillS = { task: string; kind?: string; before: string; after: string; beforeM?: string; afterM?: string; beforeText?: string; afterText?: string; usage?: { plain?: Use; skill?: Use }; judge?: { winner?: string; plain?: number; skill?: number; same?: number; total?: number; reasons?: string[]; byAge?: Record<string, { plain: number; skill: number; same: number }>; quotes?: { skill: string[]; plain: string[] } }; evalId?: string };
+export const CHK_V = 3;
 const key = (repo: string) => 'skillmeta:' + repo.toLowerCase();
 const WEEK = 7 * 864e5;
 
@@ -20,7 +21,7 @@ export async function readMeta(repo: string): Promise<SkillMeta | null> {
   try { return (typeof data.value === 'string' ? JSON.parse(data.value) : data.value) as SkillMeta; } catch { return null; }
 }
 
-export const stale = (m: SkillMeta | null, hasUse = true) => !m || Date.now() - m.at > WEEK || (!hasUse && !m.use?.length) || m.chk?.v !== 2;
+export const stale = (m: SkillMeta | null, hasUse = true) => !m || Date.now() - m.at > WEEK || (!hasUse && !m.use?.length) || m.chk?.v !== CHK_V;
 
 // 줄 맨 앞에서 실제로 실행되는 명령만 봄. 문구("쿠키", "이전 지시 무시" 등)로 찾으면 조심하라는 설명까지 걸려서 뺌
 const BAD: [RegExp, string][] = [
@@ -28,7 +29,6 @@ const BAD: [RegExp, string][] = [
   [/^[ \t]*(\$ )?(sudo )?rm\s+-[a-z]*r[a-z]*\s+["']?(~|\$HOME|\/)["']?\/?\*?\s*$/m, '컴퓨터 폴더를 통째로 삭제'],
   [/^[ \t]*(\$ )?[^\n#"'`]{0,200}base64\s+(-d|--decode)\s*\|\s*(ba|z)?sh\b/m, '숨겨진 코드를 풀어서 실행'],
 ];
-const CHK_V = 2;
 const SCRIPT = /\.(sh|bash|zsh|ps1|bat|cmd|py|js|mjs|cjs|ts|rb|pl)$/i;
 
 async function check(repo: string): Promise<Check | null> {
@@ -41,20 +41,23 @@ async function check(repo: string): Promise<Check | null> {
   if (!mds.length) return { skills: 0, all: 0, scripts: 0, net: false, key: false, bad: [], v: CHK_V };
   const dirs = mds.map((x) => x.path.replace(/SKILL\.md$/i, ''));
   const scripts = tree.filter((x) => SCRIPT.test(x.path) && !/(^|\/)(tests?|__tests__|node_modules)\//i.test(x.path) && dirs.some((d) => x.path.startsWith(d)));
-  const look = [...mds.slice(0, 25), ...scripts.filter((x) => (x.size || 0) < 200_000).slice(0, 35)];
-  const out: Check = { skills: Math.min(mds.length, 25), all: mds.length, scripts: scripts.length, net: false, key: false, bad: [], v: CHK_V };
+  // 전부 훑음. 서버 시간(60초) 안에 못 끝낼 만큼 크면 훑은 데까지만 세고 화면에 몇 개인지 적음
+  const look = [...mds, ...scripts.filter((x) => (x.size || 0) < 400_000)];
+  const end = Date.now() + 40_000;
+  const out: Check = { skills: 0, all: mds.length, scripts: scripts.length, net: false, key: false, bad: [], v: CHK_V };
   let ok = 0;
-  for (let i = 0; i < look.length; i += 10) {
-    const texts = await Promise.all(look.slice(i, i + 10).map((x) => fetch(`https://raw.githubusercontent.com/${repo}/HEAD/${x.path.split('/').map(encodeURIComponent).join('/')}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : null)).catch(() => null)));
-    for (const s of texts) {
+  for (let i = 0; i < look.length && Date.now() < end; i += 40) {
+    const texts = await Promise.all(look.slice(i, i + 40).map((x) => fetch(`https://raw.githubusercontent.com/${repo}/HEAD/${x.path.split('/').map(encodeURIComponent).join('/')}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : null)).catch(() => null)));
+    for (const [n, s] of texts.entries()) {
       if (s === null) continue;
+      if (i + n < mds.length) out.skills++;
       ok++;
       if (/\b(curl|wget|fetch|axios|requests\.(get|post)|urllib|httpx|aiohttp|WebFetch|WebSearch)\b/.test(s)) out.net = true;
       if (/[A-Z]+_(API_)?(KEY|TOKEN|SECRET)\b|api[ _-]?key/i.test(s)) out.key = true;
       for (const [re, name] of BAD) if (re.test(s) && !out.bad.includes(name)) out.bad.push(name);
     }
   }
-  return ok ? out : null;
+  return ok && out.skills ? out : null;
 }
 
 /** 확인이 끝난 스킬들의 결과 (저장소 이름 소문자 → 결과) */

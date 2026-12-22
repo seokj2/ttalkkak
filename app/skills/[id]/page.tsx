@@ -10,7 +10,7 @@ import { Ages } from '@/components/AdminEvals';
 import { allRecipes, counts, profileNames, starData } from '@/lib/db';
 import { fmtStars, installCmd } from '@/lib/seed';
 import { allSkills } from '@/lib/skills';
-import { buildMeta, readMeta, stale } from '@/lib/skillmeta';
+import { CHK_V, buildMeta, readMeta, stale } from '@/lib/skillmeta';
 import { combosFor } from '@/lib/combos';
 
 const GENERIC = /^(\.?claude|skills?|agent-?skills|claude-?skills|claude-?code-?skills|awesome-.*)$/i;
@@ -165,7 +165,7 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
         </div>
 
         <div className="skside">
-          {meta?.chk?.v === 2 && !!meta.chk.skills && (
+          {meta?.chk?.v === CHK_V && !!meta.chk.skills && (
             <div className={'chk' + (meta.chk.bad.length ? ' warn' : '')}>
               <h2>설치 전 확인</h2>
               <ul>
@@ -175,7 +175,7 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
                 <li><span>인터넷 접속</span><b>{meta.chk.net ? '있음' : '못 찾음'}</b></li>
                 <li><span>계정·API 키</span><b>{meta.chk.key ? '필요할 수 있음' : '못 찾음'}</b></li>
               </ul>
-              <small>{meta.chk.all > meta.chk.skills ? `스킬 ${meta.chk.all}개 중 ${meta.chk.skills}개 자동 확인` : '자동 확인'} · 안전 보증은 아니에요</small>
+              <small>{meta.chk.all > meta.chk.skills ? `스킬 ${meta.chk.all}개 중 ${meta.chk.skills}개` : meta.chk.all > 1 ? `스킬 ${meta.chk.all}개 전부` : ''} 자동 확인 · 안전 보증은 아니에요</small>
             </div>
           )}
           <dl className="facts">

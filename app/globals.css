@@ -170,7 +170,7 @@ table.tb td{border-bottom:1px dotted var(--bd);padding:7px 8px;vertical-align:to
 .post{max-width:600px}
 .ph{display:flex;align-items:center;gap:8px;margin:10px 0}
 .who{display:flex;align-items:center;gap:8px;color:var(--ink)}
-.av{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:hsl(var(--h) 55% 48%);color:#fff;font-weight:800;font-size:15px;flex:none}
+.av{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;color:#16181d;font-weight:800;font-size:15px;flex:none}
 .av.big{width:72px;height:72px;font-size:30px}
 .ex{font-size:11px;color:var(--mute);border:1px solid var(--bd);padding:0 4px;font-weight:400;vertical-align:3px}
 .fol{margin-left:auto;min-height:30px;padding:2px 14px;font-weight:800;background:var(--key);border-color:var(--key);color:var(--on)}
@@ -395,7 +395,6 @@ header #sf input::placeholder{color:#8a909c}
 header #sf button{color:#c6f432}
 header .mebtn{background:#2a2d35;color:#fff}
 header .mebtn:hover{background:#363a44}
-header .mebtn .av{background:#c6f432;color:#16181d}
 .loginpg{max-width:420px;margin:56px auto;padding-inline:16px}
 .loginpg .b{display:flex;flex-direction:column;align-items:center;text-align:center;padding:40px 28px}
 .loginpg .lmark svg{width:64px;height:64px;border-radius:16px;display:block}
