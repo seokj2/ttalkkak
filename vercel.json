@@ -11,5 +11,10 @@
       "path": "/api/cron/skills",
       "schedule": "0 19 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "work/*": false
+    }
+  }
 }
