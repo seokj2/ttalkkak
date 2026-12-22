@@ -7,7 +7,8 @@ case "$1" in
   start)
     [ -n "$2" ] || { echo "제목을 적어 주세요"; exit 1; }
     git fetch -q origin main
-    c=$(git commit-tree "origin/main^{tree}" -p origin/main -m "$2")
+    m=$(git rev-parse FETCH_HEAD)
+    c=$(git commit-tree "$m^{tree}" -p "$m" -m "$2")
     git push -qf origin "$c:refs/heads/$b" ;;
   done) git push -q origin --delete "$b" ;;
   *) echo "start 또는 done"; exit 1 ;;
