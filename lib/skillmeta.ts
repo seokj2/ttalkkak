@@ -4,7 +4,9 @@ import { geminiJson } from './gem';
 import type { Skill } from './seed';
 
 // s: 딸깍 S 근거 — 같은 요청을 스킬 없이(before)·스킬 써서(after) 돌린 결과물
-export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: SkillS; chk?: Check };
+export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: SkillS; chk?: Check; ai?: AiCheck };
+// Claude가 읽은 결과 (scripts/check/run.mjs 가 저장)
+export type AiCheck = { v: number; verdict: 'ok' | 'caution' | 'danger'; findings: { type: string; file: string; quote: string; ko: string }[]; hash: string; files: number; of: number; tok: number; at: string };
 // 설치 전 확인: 스킬 폴더 안 파일을 규칙으로 훑은 결과 (안전 보증 아님). skills=본 스킬 수, all=전체 스킬 수
 export type Check = { skills: number; all: number; scripts: number; net: boolean; key: boolean; bad: string[]; v?: number };
 type Use = { in: number; out: number; cost: number; turns: number; ms: number };
@@ -99,6 +101,6 @@ JSON: {"use": ["...", "...", "..."], "not": ["...", "...", "..."]} (각 2~3개)`
   }
   const chk = (await check(r.r).catch(() => null)) || old?.chk;
   const lic = g?.license?.spdx_id && g.license.spdx_id !== 'NOASSERTION' ? g.license.spdx_id : old?.license ?? null;
-  const meta: SkillMeta = { not, use, license: lic, pushed: g?.pushed_at || old?.pushed || null, at: Date.now(), ...(old?.s ? { s: old.s } : {}), ...(chk ? { chk } : {}) };
+  const meta: SkillMeta = { not, use, license: lic, pushed: g?.pushed_at || old?.pushed || null, at: Date.now(), ...(old?.s ? { s: old.s } : {}), ...(chk ? { chk } : {}), ...(old?.ai ? { ai: old.ai } : {}) };
   await sb.from('site_settings').upsert({ key: key(r.r), value: meta }, { onConflict: 'key' });
 }
