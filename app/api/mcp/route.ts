@@ -13,6 +13,8 @@ const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const CATS = ['사진', '영상', '글·업무', '자동화'];
 const AIS = ['gpt', 'claude', 'gemini', 'higgsfield'];
 
+// 어느 글에나 있어서 엉뚱한 결과를 부르는 말
+const COMMON = /^(만들기|만들어|만들어줘|만들고|싶어|싶은데|하기|해줘|하는|방법|도와줘|추천|찾아줘|바꾸기|자동으로|ai)$/;
 const site = (req: Request) => SITE;
 
 type Ctx = { sb: SupabaseClient; uid: string; handle: string; base: string };
@@ -124,7 +126,7 @@ async function call(name: string, a: Args, c: Ctx) {
   if (name === 'find_for_task') {
     const task = str(a.task, 120);
     if (!task) return fail('하려는 일을 적어주세요.');
-    const words = task.toLowerCase().replace(/[^\w가-힣\s]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+    const words = task.toLowerCase().replace(/[^\w가-힣\s]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !COMMON.test(w));
     const recipes = OFFICIAL.map((r) => ({ r, sc: words.reduce((n, w) => n + ((r.title + ' ' + r.category + ' ' + (r.prompt || '')).toLowerCase().includes(w) ? 1 : 0), 0) }))
       .filter((o) => o.sc).sort((x, y) => y.sc - x.sc).slice(0, 3)
       .map(({ r }) => ({ id: r.id, title: r.title, url: url(r.id), how: 'get_recipe 로 프롬프트를 가져와 사용자 상황에 맞게 채워서 쓰세요.' }));
