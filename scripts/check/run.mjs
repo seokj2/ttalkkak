@@ -152,7 +152,8 @@ export function pickFiles(dir) {
   const seen = new Set(), out = [];
   for (const p of all.sort()) {
     if (!TEXT.test(p) || SKIP.test(p) || !(rootOnly || inside(p) || /(^|\/)SKILL\.md$/i.test(p))) continue;
-    if (fs.statSync(path.join(dir, p)).size > 5e6) continue;
+    // 검사를 피하려고 파일을 일부러 크게 만드는 수법이 있어서, 커도 건너뛰지 않음 (50MB까지)
+    if (fs.statSync(path.join(dir, p)).size > 5e7) continue;
     const text = fs.readFileSync(path.join(dir, p), 'utf8'), sha = crypto.createHash('sha256').update(text).digest('hex');
     // 같은 내용이 여러 폴더(.claude, .codex …)에 복사돼 있으면 한 번만
     if (text.includes('\0') || seen.has(sha)) continue;
