@@ -38,7 +38,7 @@ jobs:
       - name: 검증
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: https://mqwlbwnbyvitpyepbklt.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           EVAL_MODEL: ${{ github.event.inputs.model || 'sonnet' }}
           REPO: ${{ github.event.inputs.repo || '-' }}

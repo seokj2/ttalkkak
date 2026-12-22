@@ -41,7 +41,7 @@ jobs:
           echo '{"hasCompletedOnboarding":true}' > ~/.claude.json
       - name: 수집
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: https://mqwlbwnbyvitpyepbklt.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           SEED: data/seed.json
