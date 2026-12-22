@@ -81,7 +81,7 @@ function Vendors({ ext }: { ext: Ext }) {
       {names.map((n) => {
         const x = by[n], all = x ? x.pass + x.warn + x.fail : 0;
         const k = !x ? 'none' : x.fail ? 'fail' : x.warn ? 'warn' : 'pass';
-        return <div key={n} className={k} title={x ? `스킬 ${all}개 중 통과 ${x.pass} · 주의 ${x.warn} · 실패 ${x.fail}` : undefined}><dt>{n}</dt><dd>{!x ? '결과 없음' : x.fail ? '실패' : x.warn ? '주의' : '통과'}</dd>{x && <small>{k === 'pass' ? (all > 1 ? `스킬 ${all}개 모두` : '스킬 1개') : all > 1 ? `스킬 ${all}개 중 ${x.fail || x.warn}개` : '스킬 1개'}</small>}</div>;
+        return <div key={n} className={k} title={x ? `스킬 ${all}개 중 통과 ${x.pass} · 주의 ${x.warn} · 실패 ${x.fail}` : undefined}><dt>{n}</dt><dd>{!x ? '결과 없음' : x.fail ? `실패 ${x.fail}/${all}` : x.warn ? `주의 ${x.warn}/${all}` : `통과 ${all}/${all}`}</dd></div>;
       })}
     </dl>
   );
