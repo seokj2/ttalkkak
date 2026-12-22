@@ -2,6 +2,7 @@
 import { OFFICIAL } from './seed';
 import { SITE } from './site';
 import type { Media } from './seed';
+import { okMedia } from './db';
 import { admin } from './reelmatch';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
@@ -30,7 +31,10 @@ async function image(m: Media[]): Promise<{ mime: string; data: string } | null>
   const src = m.find((x) => !x.video)?.src || m.find((x) => x.poster)?.poster;
   if (!src) return null;
   try {
-    const r = await fetch(src.startsWith('http') ? src : SITE + src);
+    // 회원이 저장한 주소라서 우리 저장소·우리 사이트 파일만 열고, 다른 주소로 넘기는 것도 막음 (SSRF 방지)
+    const ours = src.startsWith('/') && !src.startsWith('//') ? SITE + src : okMedia({ src }) && !src.includes('..') ? src : null;
+    if (!ours) return null;
+    const r = await fetch(ours, { redirect: 'error' });
     if (!r.ok) return null;
     const buf = Buffer.from(await r.arrayBuffer());
     const mime = (r.headers.get('content-type') || '').split(';')[0];

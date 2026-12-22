@@ -253,11 +253,30 @@ export function replyCard(m: Match | null, img?: string): object | null {
   };
 }
 
+// 인스타·페이스북 파일 서버만 열고, 넘겨주는 주소도 매번 다시 확인함 (내부 주소로 새는 것 방지)
+export const metaHost = (u: string) => {
+  try {
+    const x = new URL(u);
+    return x.protocol === 'https:' && !x.port && !x.username && /(^|\.)(fbcdn\.net|cdninstagram\.com|fbsbx\.com|instagram\.com)$/.test(x.hostname);
+  } catch { return false; }
+};
+async function fetchMeta(url: string) {
+  for (let i = 0, u = url; i < 4; i++) {
+    if (!metaHost(u)) { lastError = 'video host blocked ' + u.slice(0, 60); return null; }
+    const r = await fetch(u, { redirect: 'manual' });
+    const to = r.status >= 300 && r.status < 400 ? r.headers.get('location') : null;
+    if (!to) return r;
+    u = new URL(to, u).href;
+  }
+  return null;
+}
+
 /** 릴스 영상·사진을 Gemini에 넣을 형태로 (작으면 그대로, 크면 파일 API) */
 async function videoPart(url?: string): Promise<unknown | null> {
-  if (!url || !/^https:\/\//.test(url)) return null;
+  if (!url) return null;
   try {
-    const v = await fetch(url);
+    const v = await fetchMeta(url);
+    if (!v) return null;
     const len = Number(v.headers.get('content-length') || 0);
     if (!v.ok) { lastError = 'video ' + v.status; return null; }
     if (len > MAX_UPLOAD) { lastError = 'video too big ' + len; return null; }
