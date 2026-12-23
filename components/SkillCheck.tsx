@@ -15,7 +15,7 @@ export default function SkillCheck({ meta }: { meta: SkillMeta }) {
   const look = big || !!c.bad.length || ai?.verdict === 'caution' || (failed(ext) && !ext?.ack);
   const anyFail = Object.values(ext?.by || {}).some((x) => x.fail > 0);
   if (look && !why.length) why.push('보안 검사에서 문제가 있다고 나온 스킬이에요.');
-  const title = big ? '설치하지 않는 게 좋아요' : look ? '설치하기 전에 확인하세요' : why.length || anyFail ? '검사에서 크게 위험한 점은 안 나왔어요' : '검사에서 위험한 점은 안 나왔어요';
+  const title = big ? '설치 비추천' : look ? '주의 필요' : why.length || anyFail ? '큰 위험 없음' : '검사 통과';
   // 일반인이 겁먹지 않게, 무슨 일이 생기는지와 왜 그런지를 같이
   const will: [string, string][] = [
     c.scripts ? ['내 컴퓨터에서 프로그램을 실행해요', '보통 파일을 만들거나 고칠 때 써요'] : ['프로그램을 실행하지 않아요', 'AI가 읽는 설명서만 들어 있어요'],
