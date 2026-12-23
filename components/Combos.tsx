@@ -10,8 +10,8 @@ export default function Combos({ skills }: { skills: Skill[] }) {
     <section className="mod" id="combos">
       <div className="t"><h2>같이 쓰면 좋은 스킬</h2></div>
       <div className="b cbl">
-        {list.map((c, i) => (
-          <details key={c.id} open={i === 0}>
+        {list.map((c) => (
+          <details key={c.id}>
             <summary>{c.t}</summary>
             <ol>
               {c.steps.map(([id, role]) => (

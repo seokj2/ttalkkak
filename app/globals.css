@@ -990,7 +990,7 @@ a.skp .why{margin-top:6px;font-size:13px;line-height:1.55}
 .skp.wait{height:84px;border-radius:0;background:var(--bar2);animation:skw 1.1s ease-in-out infinite alternate}
 @keyframes skw{to{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.skp.wait{animation:none}}
-@media(max-width:1000px){.skcols>aside{display:contents}.skcols #skrec{order:-1}.skcols #combos{order:1}}
+@media(max-width:1000px){.skcols>aside{order:-1}}
 /* 설치 전 확인 */
 .ckl{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
 .ckl a{display:flex;flex-direction:column;gap:4px;padding:16px;background:var(--bg);border:1px solid var(--bd);color:var(--ink);min-width:0}
