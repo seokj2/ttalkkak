@@ -43,5 +43,13 @@ export const COMBOS: Combo[] = [
   ] },
 ];
 
+// 내려간 스킬은 단계에서 빼고, 두 개 이상 남은 조합만 보여줌
+export const liveCombos = (has: (id: string) => boolean) =>
+  COMBOS.map((c) => ({ ...c, steps: c.steps.filter(([s]) => has(s)) })).filter((c) => c.steps.length > 1);
+
 export const combosFor = (id: string, has: (id: string) => boolean) =>
-  COMBOS.filter((c) => c.steps.some(([s]) => s === id) && c.steps.every(([s]) => has(s)));
+  liveCombos(has).filter((c) => c.steps.some(([s]) => s === id));
+
+// 저장소 이름이 뜻 없는 낱말이면 만든 사람 이름으로
+const GENERIC = /^(\.?claude|skills?|agent-?skills|claude-?skills|claude-?code-?skills|awesome-.*)$/i;
+export const nameOf = (r: string) => { const [o, n] = r.split('/'); return !n || GENERIC.test(n) ? `${o} 스킬 모음` : n; };

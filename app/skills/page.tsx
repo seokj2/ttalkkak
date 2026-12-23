@@ -1,3 +1,4 @@
+import Combos from '@/components/Combos';
 import Rank from '@/components/Rank';
 import SkillFinder from '@/components/SkillFinder';
 import { starData } from '@/lib/db';
@@ -11,7 +12,7 @@ export default async function Skills() {
   return (
     <div className="wrap cols skcols">
       <div className="col"><Rank full skills={skills} stars={sd.stars} growth={sd.growth} updated={sd.updated} /></div>
-      <aside className="col"><SkillFinder stars={sd.stars} skills={skills} /></aside>
+      <aside className="col"><SkillFinder stars={sd.stars} skills={skills} /><Combos skills={skills} /></aside>
     </div>
   );
 }

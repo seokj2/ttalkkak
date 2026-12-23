@@ -12,10 +12,8 @@ import { allRecipes, counts, profileNames, starData } from '@/lib/db';
 import { fmtStars, installCmd } from '@/lib/seed';
 import { allSkills } from '@/lib/skills';
 import { CHK_V, buildMeta, readMeta, stale } from '@/lib/skillmeta';
-import { combosFor } from '@/lib/combos';
+import { combosFor, nameOf } from '@/lib/combos';
 
-const GENERIC = /^(\.?claude|skills?|agent-?skills|claude-?skills|claude-?code-?skills|awesome-.*)$/i;
-const nameOf = (r: string) => { const [o, n] = r.split('/'); return !n || GENERIC.test(n) ? `${o} 스킬 모음` : n; };
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
