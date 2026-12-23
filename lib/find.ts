@@ -21,7 +21,7 @@ async function allowed() {
 async function ask(q: string, skills: Skill[]): Promise<Found[] | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
-  const list = skills.map((s, i) => `${i}|${s.r}|${s.ko}|${s.kw.slice(0, 80)}|${s.sk.slice(0, 14).map((x) => x[1] || x[0]).join(', ').slice(0, s.kr ? 420 : 160)}`).join('\n');
+  const list = skills.map((s, i) => `${i}|${s.r}|${s.ko}|${s.kw.slice(0, 80)}|${skills.length > 200 && !s.kr ? '' : s.sk.slice(0, 14).map((x) => x[1] || x[0]).join(', ').slice(0, s.kr ? 420 : 160)}`).join('\n');
   const prompt = `아래 목록에서 사용자가 하려는 일에 정말 맞는 AI 스킬을 최대 4개 골라. 가장 잘 맞는 것부터.
 - 억지로 채우지 마. 맞는 게 없으면 빈 배열.
 - 한국 서비스나 한국어 글에 관한 일이면 한국용 스킬을 먼저.

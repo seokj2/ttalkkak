@@ -8,10 +8,11 @@ export default function Rank({ skills: SKILLS = SEED, stars, growth, updated, fu
 }) {
   const [tab, setTab] = useState<'st' | 'h'>('st');
   const [cat, setCat] = useState('전체');
+  const [n, setN] = useState(50);
   const hasGrowth = Object.keys(growth).length > 0;
   const val = (r: (typeof SKILLS)[number]) => (tab === 'st' ? stars[r.r] ?? r.st : growth[r.r] ?? -1);
   const list = SKILLS.filter((r) => inCat(r, cat)).sort((a, b) => val(b) - val(a));
-  const shown = full ? list : list.slice(0, 10);
+  const shown = full ? list.slice(0, n) : list.slice(0, 10);
   const day = updated ? new Date(updated) : null;
   return (
     <section className={'mod' + (full ? '' : ' side-rank')} id="rank">
@@ -22,7 +23,7 @@ export default function Rank({ skills: SKILLS = SEED, stars, growth, updated, fu
           <button aria-pressed={tab === 'h'} onClick={() => setTab('h')}>급상승</button>
         </div>
         <div className="rcats">
-          {[SKILL_CATS[0], KR, ...SKILL_CATS.slice(1)].map((c) => <button key={c} className={c === cat ? 'on' : ''} onClick={() => setCat(c)}>{c}</button>)}
+          {[SKILL_CATS[0], KR, ...SKILL_CATS.slice(1)].map((c) => <button key={c} className={c === cat ? 'on' : ''} onClick={() => { setCat(c); setN(50); }}>{c}</button>)}
         </div>
         {tab === 'h' && !hasGrowth ? (
           <p className="empty">별 수 기록이 이틀 쌓이면 급상승 순위가 떠요.</p>
@@ -37,6 +38,7 @@ export default function Rank({ skills: SKILLS = SEED, stars, growth, updated, fu
             ))}
           </div>
         )}
+        {full && list.length > n && <button type="button" className="btn" onClick={() => setN(n + 50)} style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>더 보기</button>}
         {!full && list.length > 10 && <Link className="btn" href="/skills" style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>{list.length}개 전체 보기</Link>}
         {day && <p className="note">{day.getMonth() + 1}월 {day.getDate()}일 기준</p>}
       </div>

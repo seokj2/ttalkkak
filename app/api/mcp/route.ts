@@ -3,6 +3,7 @@
 import { SITE } from '@/lib/site';
 import { HOLD_KO, screen } from '@/lib/quality';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { allSkills } from '@/lib/skills';
 import { OFFICIAL, findSkills, installCmd, tryPrompt } from '@/lib/seed';
 
 export const dynamic = 'force-dynamic';
@@ -130,7 +131,7 @@ async function call(name: string, a: Args, c: Ctx) {
     const recipes = OFFICIAL.map((r) => ({ r, sc: words.reduce((n, w) => n + ((r.title + ' ' + r.category + ' ' + (r.prompt || '')).toLowerCase().includes(w) ? 1 : 0), 0) }))
       .filter((o) => o.sc).sort((x, y) => y.sc - x.sc).slice(0, 3)
       .map(({ r }) => ({ id: r.id, title: r.title, url: url(r.id), how: 'get_recipe 로 프롬프트를 가져와 사용자 상황에 맞게 채워서 쓰세요.' }));
-    const skills = findSkills(task, {}).map((k) => ({
+    const skills = findSkills(task, {}, await allSkills()).map((k) => ({
       name: k.ko, repo: k.r, stars: k.st, about: k.about, page: `${c.base}/skills/${k.id}`,
       install: k.sk.slice(0, 3).map(([sk]) => installCmd(k, sk)),
       try_without_install: tryPrompt(k, task),

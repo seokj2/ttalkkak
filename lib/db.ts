@@ -137,9 +137,15 @@ export async function starData() {
       if (!updated || r.updated_at > updated) updated = r.updated_at;
     });
     const since = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
-    const { data: daily } = await sb.from('skill_stars_daily').select('repo,day,stars').gte('day', since).order('day');
+    const daily: { repo: string; stars: number }[] = [];
+    // 한 번에 1000줄까지만 와서 나눠 읽음
+    for (let o = 0; ; o += 1000) {
+      const { data: d } = await sb.from('skill_stars_daily').select('repo,day,stars').gte('day', since).order('day').order('repo').range(o, o + 999);
+      daily.push(...(d || []));
+      if ((d || []).length < 1000) break;
+    }
     const first: Record<string, number> = {};
-    (daily || []).forEach((r: { repo: string; stars: number }) => {
+    daily.forEach((r) => {
       if (first[r.repo] === undefined) first[r.repo] = r.stars;
     });
     Object.keys(first).forEach((k) => {

@@ -37,6 +37,21 @@ export async function dbSkills(status?: SkillRow['status']): Promise<SkillRow[]>
   }
 }
 
+/** 공개된 것. 검사 결과 전체는 무거워서 결과물 종류만 받음 */
+async function liveSkills(): Promise<SkillRow[]> {
+  const sb = admin(), out: SkillRow[] = [];
+  if (!sb) return out;
+  for (let o = 0; ; o += 1000) {
+    const { data, error } = await sb.from('skills_extra').select('id,r,ko,about,use,need,st,sk,cat,kw,status,out:checks->out').eq('status', 'live').order('id').range(o, o + 999);
+    if (error) return dbSkills('live');
+    out.push(...(data || []).map((x) => fromRow({ ...x, checks: { out: x.out } })));
+    if ((data || []).length < 1000) return out;
+  }
+}
+
+/** 목록·검색 화면에 보낼 만큼만 (전체를 보내면 화면이 무거움) */
+export const slim = (list: Skill[]): Skill[] => list.map(({ id, r, ko, st, cat, kw, kr, out, sk }) => ({ id, r, ko, st, cat, kw, ...(kr ? { kr } : {}), ...(out ? { out } : {}), sk: sk.slice(0, kr ? 14 : 4).map(([n, d]): [string, string] => [n, (d || '').slice(0, 40)]) }));
+
 /** 목록에서 뺀 저장소 이름만 */
 async function hiddenRepos(): Promise<Set<string>> {
   const sb = admin(), out = new Set<string>();
@@ -54,7 +69,7 @@ const KR_REPOS = new Set(['epoko77-ai/im-not-ai']);
 /** 사이트에 보이는 스킬 전체 */
 export const allSkills = cache(async (): Promise<Skill[]> => {
   // 검토 대기 중인 것은 읽지 않음 (수백 개라 화면이 느려짐)
-  const [db, hidden] = await Promise.all([dbSkills('live'), hiddenRepos()]);
+  const [db, hidden] = await Promise.all([liveSkills(), hiddenRepos()]);
   const byRepo = new Map(db.map((d) => [d.r.toLowerCase(), d]));
   const base = SKILLS.filter((s) => !hidden.has(s.r.toLowerCase())).map((s) => {
     const d = byRepo.get(s.r.toLowerCase());

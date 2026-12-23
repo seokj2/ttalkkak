@@ -1,0 +1,34 @@
+# 검사를 모두 통과한 검토 대기 스킬을 한꺼번에 공개 (직접 실행만, 자동 일정 없음)
+name: skill-publish
+on:
+  workflow_dispatch:
+    inputs:
+      hold:
+        description: '공개하지 않을 저장소 (띄어쓰기로 구분)'
+        default: 'morluto/rea'
+      hide:
+        description: '사이트에서 내릴 저장소 (띄어쓰기로 구분)'
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: skill-publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: keys # 비밀 키는 준석님 승인 뒤에만 쓸 수 있음
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/publish/run.mjs
+        env:
+          SUPABASE_URL: https://mqwlbwnbyvitpyepbklt.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          HOLD: ${{ inputs.hold }}
+          HIDE: ${{ inputs.hide }}
