@@ -1075,7 +1075,6 @@ html{scrollbar-gutter:stable}
 .safe .why{margin-top:10px}
 .safe details{margin-top:14px}
 .safe summary{cursor:pointer;font-size:14px;font-weight:700}
-.safe small{display:block;margin-top:16px;font-size:13px;line-height:1.6;color:#6b7480}
 .skl .cmd code{white-space:normal;overflow-wrap:anywhere}
 .cbl details{border-top:1px solid var(--bd)}
 .cbl details:first-child{border-top:0}
@@ -1090,3 +1089,7 @@ html{scrollbar-gutter:stable}
 .cbl li b{display:block;font-size:14px;overflow-wrap:anywhere}
 .cbl li a:hover b{text-decoration:underline;text-underline-offset:3px}
 .cbl li span{display:block;font-size:13px;color:var(--mute);line-height:1.5}
+.safe .will{list-style:none;padding:0}
+.safe .will li+li{margin-top:12px}
+.safe .will b{display:block;font-weight:700;color:var(--ink)}
+.safe .will span{display:block;font-size:14px;color:#5a6370}

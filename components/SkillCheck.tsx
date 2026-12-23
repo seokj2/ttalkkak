@@ -14,9 +14,14 @@ export default function SkillCheck({ meta }: { meta: SkillMeta }) {
   const big = ai?.verdict === 'danger';
   const look = big || !!c.bad.length || ai?.verdict === 'caution' || (failed(ext) && !ext?.ack);
   const anyFail = Object.values(ext?.by || {}).some((x) => x.fail > 0);
-  const title = big ? '설치하지 않는 게 좋아요' : look ? '설치 전에 읽어보세요' : why.length || anyFail ? '확인된 큰 위험은 없어요' : '확인된 위험이 없어요';
-  const main = ['Gen Agent Trust Hub', 'Socket', 'Snyk'].flatMap((n) => (ext?.by[n] ? [ext.by[n]] : []));
-  const n = { pass: main.filter((x) => !x.fail && !x.warn).length, warn: main.filter((x) => !x.fail && x.warn).length, fail: main.filter((x) => x.fail).length };
+  if (look && !why.length) why.push('보안 검사에서 문제가 있다고 나온 스킬이에요.');
+  const title = big ? '설치하지 않는 게 좋아요' : look ? '설치하기 전에 확인하세요' : why.length || anyFail ? '검사에서 크게 위험한 점은 안 나왔어요' : '검사에서 위험한 점은 안 나왔어요';
+  // 일반인이 겁먹지 않게, 무슨 일이 생기는지와 왜 그런지를 같이
+  const will: [string, string][] = [
+    c.scripts ? ['내 컴퓨터에서 프로그램을 실행해요', '보통 파일을 만들거나 고칠 때 써요'] : ['프로그램을 실행하지 않아요', 'AI가 읽는 설명서만 들어 있어요'],
+    ...(c.net ? [['인터넷에 연결해요', '보통 자료를 찾거나 파일을 받을 때 써요'] as [string, string]] : []),
+    ...(c.key ? [['API 키가 필요할 수 있어요', '다른 서비스에 연결하는 비밀번호예요. 남에게 알려주지 마세요'] as [string, string]] : []),
+  ];
   const list = <ul className="why">{why.map((t) => <li key={t}>{t}</li>)}</ul>;
   return (
     <section>
@@ -24,17 +29,11 @@ export default function SkillCheck({ meta }: { meta: SkillMeta }) {
       <div className={'safe ' + (big ? 'bad' : look ? 'look' : 'ok')}>
         <p className="v">{title}</p>
         {look && !!why.length && list}
-        <h3>설치하면</h3>
+        <h3>이 스킬을 쓰면</h3>
         <ul className="will">
-          <li>{c.scripts ? '내 컴퓨터에서 프로그램을 실행할 수 있어요' : '따로 실행되는 프로그램은 없어요'}</li>
-          <li>{c.net ? '인터넷에 접속할 수 있어요' : '인터넷에 접속하는 내용은 없었어요'}</li>
-          <li>{c.key ? '계정이나 API 키를 넣어야 할 수 있어요' : '계정이나 API 키를 달라는 내용은 없었어요'}</li>
+          {will.map(([t, d]) => <li key={t}><b>{t}</b><span>{d}</span></li>)}
         </ul>
-        {!look && !!why.length && <details><summary>참고할 점 {why.length}가지</summary>{list}</details>}
-        <small>
-          {!!main.length && <>보안 업체 {main.length}곳 검사: {[n.pass && `통과 ${n.pass}`, n.warn && `주의 ${n.warn}`, n.fail && `문제 지적 ${n.fail}`].filter(Boolean).join(', ')}<br /></>}
-          자동으로 확인한 결과라 안전을 보증하지는 않아요
-        </small>
+        {!look && !!why.length && <details><summary>알아두면 좋은 점 {why.length}가지</summary>{list}</details>}
       </div>
     </section>
   );
