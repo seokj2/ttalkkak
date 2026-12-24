@@ -19,15 +19,15 @@ export async function GET() {
   const byReel = Object.fromEntries((reels || []).map((r) => [r.reel_id, r]));
   const rows = (log || []).map((l) => {
     const r = l.reel_id ? byReel[l.reel_id] : null;
-    const m = (r?.result || {}) as { summary?: string; reason?: string; title?: string; skills?: { r: string }[]; skillIntro?: boolean; output?: string };
+    const m = (r?.result || {}) as { summary?: string; reason?: string; title?: string; skills?: { r: string }[]; similar?: boolean; via?: string; skillIntro?: boolean; output?: string };
     return {
       id: l.id,
       at: l.created_at,
       who: String(l.sender || '').slice(-4),
       kind: l.send_error === 'human' ? 'human' : l.send_error === 'hint' ? 'hint' : l.reel_id ? 'reel' : 'text',
-      result: m.skillIntro ? (m.skills?.length ? '스킬: ' + m.skills.map((k) => k.r).join(', ') : '스킬 (딸깍에 없음)') : l.matched ? 'ㄸㄲ: ' + (m.title || l.matched) : m.output === 'none' ? '설명 위주' : r ? '맞는 것 없음' : '',
+      result: m.skillIntro ? (m.skills?.length ? (m.similar ? '비슷한 스킬: ' : '스킬: ') + m.skills.map((k) => k.r).join(', ') : '스킬 (딸깍에 없음)') : l.matched ? 'ㄸㄲ: ' + (m.title || l.matched) : m.output === 'none' ? '설명 위주' : r ? '맞는 것 없음' : '',
       summary: m.summary || '',
-      reason: m.reason || '',
+      reason: [m.via === 'caption' ? '영상을 못 받아 캡션만 봄' : '', m.reason].filter(Boolean).join(' / '),
       err: l.send_error && !['human', 'hint'].includes(l.send_error) ? l.send_error : '',
     };
   });

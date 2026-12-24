@@ -1,0 +1,35 @@
+// 릴스에서 읽은 이름으로 딸깍 스킬·도구를 찾음. 스킬이 수백 개라 AI에게 고르게 하면 놓쳐서 코드로 직접 비교
+import type { Skill } from './seed';
+
+const n = (s: string) => s.toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+// "Taste Skill", "Impeccable 스킬" 처럼 붙는 말은 떼고 비교
+const core = (s: string) => n(s).replace(/(claude|agent)?(skills?|스킬|plugins?|플러그인|mcp)$/, '') || n(s);
+// 이름만으로는 어느 스킬인지 알 수 없는 말
+const VAGUE = new Set(['claude', 'claudecode', 'claudedesign', 'codex', 'chatgpt', 'gpt', 'gemini', 'cursor', 'github', 'ai', 'mcp', 'skill', 'skills', '스킬', 'design', 'designer', '디자인', 'web', 'website', 'webdesign', 'webdesigner', '웹사이트', 'agent', 'agents', 'frontend', 'code', 'tools', 'prompt', 'anthropic', 'openai', 'google', 'vercel', 'microsoft']);
+// 스킬이 아니라 연결해서 쓰는 도구
+const TOOL = /^(figma|피그마|playwright|플레이라이트|notion|노션|canva|캔바|slack|슬랙|gmail|github|supabase|higgsfield|힉스필드|asana|granola)$/;
+
+export type Hit = { id: string; r: string; ko: string };
+
+export function matchSkills(names: string[], skills: Skill[], max = 5): Hit[] {
+  const out: Hit[] = [];
+  for (const name of names) {
+    const a = n(name), c = core(name);
+    if (c.length < 3 || VAGUE.has(c) || VAGUE.has(a) || (TOOL.test(c) && !/skill|스킬/i.test(name))) continue;
+    let best: { k: Skill; v: number } | null = null;
+    for (const k of skills) {
+      const [owner, repo] = k.r.split('/').map(n), rc = core(k.r.split('/')[1] || ''), sk = k.sk.map((x) => core(x[0]));
+      const v =
+        a === owner + repo || a === n(k.r) ? 6
+        : c === rc || a === repo ? 5
+        : owner.length >= 7 && !VAGUE.has(owner) && (a.startsWith(owner) || owner === c) ? (VAGUE.has(rc) || rc === 'skills' || a.includes(rc) ? 4.5 : 3) // "Emil Kowalski Design" → emilkowalski/skills
+        : sk.includes(c) ? 4
+        : rc.length >= 6 && !VAGUE.has(rc) && c.includes(rc) ? 3.5
+        : c.length >= 7 && rc.includes(c) ? 3
+        : 0;
+      if (v && (!best || v > best.v || (v === best.v && k.st > best.k.st))) best = { k, v };
+    }
+    if (best && !out.some((h) => h.id === best!.k.id)) out.push({ id: best.k.id, r: best.k.r, ko: best.k.ko });
+  }
+  return out.slice(0, max);
+}

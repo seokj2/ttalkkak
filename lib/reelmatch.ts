@@ -1,8 +1,9 @@
 // 릴스(캡션·영상)를 보고 딸깍 안에서 제일 비슷한 ㄸㄲ을 고름. Gemini 사용.
 import { OFFICIAL } from './seed';
 import { allSkills } from './skills';
-import type { Skill } from './seed';
 import { SITE } from './site';
+import { matchSkills } from './reelskills';
+import { searchSkills } from './skillsearch';
 
 export type Match = {
   ai: boolean; // AI로 만든/AI 관련 릴스인지
@@ -17,10 +18,15 @@ export type Match = {
   output?: string; // 릴스 결과물 종류 (image/video/text/automation/app/none)
   skillIntro?: boolean; // AI 스킬·도구 소개 릴스인지
   skills?: { id: string; r: string; ko: string }[]; // 맞는 딸깍 스킬 페이지
+  similar?: boolean; // 같은 스킬이 없어 비슷한 것을 고름
+  names?: string[]; // 릴스에서 읽은 스킬·도구 이름
+  script?: string; // 말한 내용 그대로 (대본)
+  v?: number; // 분석 방식 번호. 낮으면 다시 분석
 };
 
 type Cand = { id: string; title: string; category: string; prompt: string; outcome?: string };
 
+export const VERSION = 2;
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 const MAX_VIDEO = 18 * 1024 * 1024; // inline 한도 안쪽
 const MAX_UPLOAD = 150 * 1024 * 1024; // 이보다 크면 캡션만
@@ -74,29 +80,14 @@ const SEE = (caption: string, withVideo: boolean) => `인스타 릴스나 게시
 - 캡션의 홍보 문구("댓글 남기면 DM", 해시태그, 계정 홍보)는 근거로 쓰지 마.
 - 모든 문장 값은 한국어로 써.
 - "skill_intro": Claude 스킬, Claude Code·Codex 같은 AI 에이전트용 스킬·플러그인·MCP·깃허브 도구를 소개하거나 추천하는 릴스면 true.
-- "skill_names": 릴스에 나온 스킬·도구·깃허브 저장소 이름을 화면·자막·음성·캡션에서 그대로 적어. 없으면 빈 배열.
+- "skill_names": 릴스에 나온 스킬·도구·깃허브 저장소 이름을 화면·자막·음성·캡션에서 하나도 빠뜨리지 말고 적어. 잠깐 지나가는 화면 글자도 봐. 말로만 나온 이름은 원래 영어 이름으로 적어 (예: 테이스트 → Taste, 임페커블 → Impeccable). 없으면 빈 배열.
+- "script": 영상에서 말한 내용을 처음부터 끝까지 그대로 받아 적어. 말이 없으면 빈 문자열.
 - "output"은 영상 화면에 AI로 만든 구체적인 결과물이 실제로 보일 때만 그 종류를 적어. 사람이 말로 팁·비교·후기·노하우를 설명하는 영상이면, AI 얘기를 하더라도 "none".
 
 캡션:
 """${caption.slice(0, 2000)}"""
 
-JSON 하나만: {"ai": AI 도구나 AI 결과물을 다루는 릴스면 true, "skill_intro": true 또는 false, "skill_names": ["이름", ...], "skill_what": "skill_intro면 소개된 스킬들이 하는 일 한 문장, 아니면 빈 문자열", "output": "image" | "video" | "text" | "automation" | "app" | "none", "shows": "output이 none이 아니면 화면에 나온 결과물의 모습 한 문장, none이면 빈 문자열", "summary": "릴스 내용 한 줄"}`;
-
-// 스킬 소개 릴스: 딸깍 스킬 페이지 중 맞는 것 고르기
-const SKILL_LIST = (SKILLS: Skill[]) => SKILLS.map((k) => `- id=${k.id} | ${k.r} | ${k.ko} | 들어있는 스킬: ${k.sk.map((x) => x[0]).slice(0, 12).join(', ')} | ${k.kw || ''}`).join('\n');
-const PICK_SKILL = (SKILLS: Skill[], names: string[], what: string) => `AI 스킬 소개 사이트 "딸깍"의 매칭이야.
-어떤 릴스가 소개한 스킬·도구 이름: ${names.length ? names.join(', ') : '(이름 안 나옴)'}
-소개된 내용: ${what}
-
-아래 딸깍 스킬 목록에서 릴스가 소개한 것과 "같은 스킬"을 골라. 최대 3개.
-- 이름(저장소 이름, 들어있는 스킬 이름)이 같거나 분명히 같은 도구일 때만 골라.
-- 이름이 안 나왔으면 고르지 마. 하는 일만 비슷한 건 다른 스킬이야.
-- 없으면 빈 배열. 억지로 고르지 마.
-
-스킬 목록:
-${SKILL_LIST(SKILLS)}
-
-JSON 하나만: {"ids": ["id", ...], "reason": "이유 한 줄"}`;
+JSON 하나만: {"ai": AI 도구나 AI 결과물을 다루는 릴스면 true, "skill_intro": true 또는 false, "skill_names": ["이름", ...], "script": "말한 내용", "skill_what": "skill_intro면 소개된 스킬들이 하는 일 한 문장, 아니면 빈 문자열", "output": "image" | "video" | "text" | "automation" | "app" | "none", "shows": "output이 none이 아니면 화면에 나온 결과물의 모습 한 문장, none이면 빈 문자열", "summary": "릴스 내용 한 줄"}`;
 
 // 2단계: 1단계 설명과 ㄸㄲ 결과물 설명만 비교 (글만)
 const PICK = (c: Cand[], output: string, shows: string) => `AI 프롬프트 사이트 "딸깍"의 매칭이야.
@@ -145,22 +136,13 @@ export async function matchReel(caption: string, videoUrl?: string): Promise<Mat
     if (!seen) return null;
     const output = String(seen.output || 'none');
     const shows = String(seen.shows || '').slice(0, 200);
-    const base: Match = { ai: !!seen.ai, output, shows, summary: String(seen.summary || '').slice(0, 200), id: null, confidence: 0, via, reason: '', hook: '', skillIntro: false };
+    const names = (Array.isArray(seen.skill_names) ? seen.skill_names : []).map(String).slice(0, 15);
+    const base: Match = { v: VERSION, names, script: String(seen.script || '').slice(0, 6000), ai: !!seen.ai, output, shows, summary: String(seen.summary || '').slice(0, 200), id: null, confidence: 0, via, reason: '', hook: '', skillIntro: false };
     if (seen.skill_intro) {
-      const names = (Array.isArray(seen.skill_names) ? seen.skill_names : []).map(String).slice(0, 10);
-      const SKILLS = await allSkills();
-      const p = await gemini([{ text: PICK_SKILL(SKILLS, names, String(seen.skill_what || base.summary)) }]);
-      if (!p) return null;
-      const ids = (Array.isArray(p.ids) ? p.ids : []).map(String);
-      // 이름이 실제로 겹치는 스킬만 남김 (하는 일만 비슷한 걸 억지로 고르는 것 방지)
-      const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
-      const said = names.map(norm).filter((s) => s.length >= 3);
-      const same = (k: Skill) => {
-        const own = [k.r, k.r.split('/')[1], ...k.sk.map((x) => x[0])].map(norm).filter((s) => s.length >= 3);
-        return said.some((s) => own.some((o) => o === s || (o.length >= 5 && s.includes(o)) || (s.length >= 5 && o.includes(s))));
-      };
-      const skills = SKILLS.filter((k) => ids.includes(k.id) && same(k)).slice(0, 3).map((k) => ({ id: k.id, r: k.r, ko: k.ko }));
-      return { ...base, ai: true, skillIntro: true, skills, reason: String(p.reason || '').slice(0, 300) };
+      const all = await allSkills();
+      const same = matchSkills(names, all);
+      const skills = same.length ? same : searchSkills(String(seen.skill_what || base.summary), all, 3).map(({ k }) => ({ id: k.id, r: k.r, ko: k.ko }));
+      return { ...base, ai: true, skillIntro: true, skills, similar: !same.length && !!skills.length, reason: names.length ? '읽은 이름: ' + names.join(', ') : '이름이 안 나온 릴스' };
     }
     if (!base.ai || output === 'none' || !shows) return { ...base, reason: '결과물이 나오지 않는 릴스' };
     const p = await gemini([{ text: PICK(c, output, shows) }]);
@@ -186,11 +168,13 @@ export async function matchReel(caption: string, videoUrl?: string): Promise<Mat
   return decide(await gemini([{ text: SEE(caption, false) }]), 'caption');
 }
 
+export const SIMILAR = '같은 스킬은 아직 딸깍에 없어서 비슷한 걸 골랐어요.';
+
 export function replyText(m: Match | null): string {
   if (!m) return '지금은 분석이 잠깐 안 돼요. 조금 뒤에 다시 보내주세요.';
   if (m.skillIntro)
     return m.skills?.length
-      ? '릴스에 나온 스킬이에요\n' + m.skills.map((k) => `${k.r}\n${SITE}/skills/${k.id}`).join('\n')
+      ? (m.similar ? SIMILAR : '릴스에 나온 스킬이에요') + '\n' + m.skills.map((k) => `${k.r}\n${SITE}/skills/${k.id}`).join('\n')
       : `릴스에 나온 스킬은 아직 딸깍에 없어요. 스킬 순위에서 비슷한 걸 찾아보세요.\n${SITE}/skills`;
   if (!m.ai) return 'AI로 만든 릴스를 보내주시면 딸깍에서 비슷한 ㄸㄲ을 찾아드려요.';
   if (m.output === 'none') return '설명 위주 릴스라 따라 할 결과물을 못 찾았어요. AI로 만든 결과물이 나오는 릴스를 보내주세요.';
