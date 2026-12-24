@@ -2,7 +2,7 @@
 // 운영자의 메타 뮤즈가 딸깍 MCP(next_reels, submit_reel)로 가져가 읽고 결과를 넣으면, 기다리던 사람에게 DM으로 답함.
 // ig_reels.result 에 { pending: true, ... } 로 두었다가 결과가 오면 분석 결과로 바꿈
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { matchReel, missingText, NEED_VIDEO, replyCard, replyText, similarText, traceText, VERSION, type Match } from './reelmatch';
+import { matchReel, missingText, NEED_VIDEO, replyCard, settle, replyText, similarText, traceText, VERSION, type Match } from './reelmatch';
 import { matchSkills } from './reelskills';
 import { allSkills } from './skills';
 import { send } from './igsend';
@@ -79,7 +79,7 @@ export async function submitReel(sb: SupabaseClient, reelId: string, names: stri
       // 이름이 딸깍에 없으면 대본까지 읽고 ㄸㄲ이나 비슷한 스킬을 고름
       const t = await matchReel(
         `(아래는 영상을 직접 본 사람이 적은 것이라, 화면에 보인 것으로 봐도 돼)\n[화면에 보이는 것] ${shows.slice(0, 700) || '적지 않음'}\n[나온 이름] ${names.join(', ').slice(0, 200) || '없음'}\n[말한 내용] ${script.slice(0, 600) || '대사 없음'}\n[캡션] ${caption.slice(0, 350)}`, undefined, false, true);
-      if (t) m = { ...t, ...base, err: undefined };
+      if (t) m = await settle({ ...t, ...base, err: undefined });
     }
   }
   if (!m && !failed) return { error: '지금은 정리하지 못했어요. 목록에 그대로 두었으니 다음에 다시 넣어주세요.' };

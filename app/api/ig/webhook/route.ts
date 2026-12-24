@@ -2,7 +2,7 @@
 // 필요한 환경변수: IG_VERIFY_TOKEN, IG_APP_SECRET, IG_ACCESS_TOKEN, GEMINI_API_KEY, SUPABASE_SERVICE_ROLE_KEY
 import { createHmac, timingSafeEqual } from 'crypto';
 import { after, NextResponse } from 'next/server';
-import { admin, candidates, deepReel, FIRST_ONLY, lastError, matchReel, metaHost, missingText, NEED_VIDEO, refresh, replyCard, replyText, SIMILAR, similarText, traceText, UNREAD, VERSION, type Match } from '@/lib/reelmatch';
+import { admin, candidates, deepReel, FIRST_ONLY, lastError, matchReel, metaHost, missingText, NEED_VIDEO, NOT_SKILL, refresh, settle, replyCard, replyText, SIMILAR, similarText, traceText, UNREAD, VERSION, type Match } from '@/lib/reelmatch';
 import { SITE } from '@/lib/site';
 import { send } from '@/lib/igsend';
 import { answer, canQueue, enqueue, igLink, QUEUED } from '@/lib/reelqueue';
@@ -98,7 +98,7 @@ async function postback(from: string, payload: string, me?: string) {
 
 // 봇이 보내는 문장 앞부분. 에코 중 이걸로 시작하지 않는 글은 운영자가 직접 쓴 것
 const HINT = '인스타에서 AI 릴스를 이 DM으로 공유해 주시면, 딸깍에서 비슷한 ㄸㄲ을 찾아 링크로 보내드려요.';
-const BOT = [HINT, '보고 따라 하고 싶은', '오늘은 여기까지', '오늘 요청이 많아서', '설명 위주 릴스라', '릴스에 나온 스킬', SIMILAR, UNREAD, NEED_VIDEO, FIRST_ONLY, QUEUED, '영상을 읽고 있어요', '이 릴스는 읽지', '내용을 읽지 못했어요', '아직 딸깍에 없는 것', '[분석 기록]', '이거랑 비슷한', '아직 딱 맞는', 'AI로 만든 릴스를', '지금은 분석이', 'https://'].map((t) => t.slice(0, 8));
+const BOT = [HINT, '보고 따라 하고 싶은', '오늘은 여기까지', '오늘 요청이 많아서', '설명 위주 릴스라', '릴스에 나온 스킬', SIMILAR, UNREAD, NEED_VIDEO, NOT_SKILL, FIRST_ONLY, QUEUED, '영상을 읽고 있어요', '이 릴스는 읽지', '내용을 읽지 못했어요', '아직 딸깍에 없는 것', '[분석 기록]', '이거랑 비슷한', '아직 딱 맞는', 'AI로 만든 릴스를', '지금은 분석이', 'https://'].map((t) => t.slice(0, 8));
 const HUMAN_HOLD = 12 * 36e5; // 운영자가 직접 답하면 12시간 동안 봇 글 답장 멈춤
 
 async function recent(sb: ReturnType<typeof admin>, who: string, mark: string, ms: number) {
@@ -212,6 +212,7 @@ async function handle(m: Msg) {
     if (isReel) { const s = await shareUrls(msg.mid); note = s.note + ' / 받은 주소: ' + (!own[0] ? '없음' : isPage(own[0]) ? '인스타 페이지' : '파일'); urls = [...own.filter((u) => !isPage(u)), ...s.urls, ...own.filter(isPage)]; }
     result = await Promise.race([matchReel(caption, urls, isReel), new Promise<null>((r) => setTimeout(() => r(null), 200e3))]);
   }
+  if (fresh && result) result = await settle(result);
   if (fresh && !result) console.error('ig analyze failed', reelId, lastError, 'url:', !!reel.payload?.url, 'caption:', caption.length);
   if (sb) {
     if (fresh && result && reelId && (result.via === 'video' || !reel.payload?.url)) await sb.from('ig_reels').upsert({ reel_id: reelId, caption: caption.slice(0, 2000), result });
@@ -242,7 +243,7 @@ async function handle(m: Msg) {
   }
   // 게시글은 첫 장만 받으므로, 확실한 것을 못 찾았으면 짐작해서 보내지 않고 나머지 장을 캡처로 받음
   const isPost = ['share', 'ig_post', 'post'].includes(String(reel.type));
-  const sure = !!result && ((!!result.skillIntro && !!result.skills?.length && !result.similar) || (!!result.id && result.confidence >= 0.75) || !!result.off);
+  const sure = !!result && ((!!result.skillIntro && !!result.skills?.length && !result.similar) || (!!result.id && result.confidence >= 0.75) || !!result.off || !!result.apps?.length);
   const ask = isPost && !sure;
   const link = ask ? igLink(reel.payload?.url) : null;
   if (sb && link) return byLink(sb, from, me, link, caption);
