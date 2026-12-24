@@ -144,10 +144,20 @@ async function overLimit(sb: NonNullable<ReturnType<typeof admin>>, from: string
   return (all ?? 0) >= ALL_DAY ? '오늘 요청이 많아서 잠깐 쉬어요. 내일 다시 보내주세요.' : '';
 }
 
+// 저장된 결과를 다시 씀. 앱 소개인지 새로 봤으면 저장해서 다음에는 AI를 부르지 않음
+async function reuse(sb: NonNullable<ReturnType<typeof admin>>, reelId: string, old: Match): Promise<Match> {
+  const m = await refresh(old);
+  if (m.appSeen && !old.appSeen) {
+    const { error } = await sb.from('ig_reels').update({ result: m }).eq('reel_id', reelId);
+    if (error) console.error('ig save', error.message);
+  }
+  return m;
+}
+
 // 게시글·릴스 링크: 이미 읽은 것이면 바로 답하고, 아니면 뮤즈가 모든 장을 읽도록 대기 목록에 넣음
 async function byLink(sb: NonNullable<ReturnType<typeof admin>>, from: string, me: string | undefined, l: { id: string; url: string }, caption = '') {
   const { data } = await sb.from('ig_reels').select('result').eq('reel_id', l.id).maybeSingle();
-  if (data?.result && done(data.result as Match)) return void (await answer(from, me, await refresh(data.result as Match)));
+  if (data?.result && done(data.result as Match)) return void (await answer(from, me, await reuse(sb, l.id, data.result as Match)));
   const over = await overLimit(sb, from);
   if (over) return void (await send(from, over, me));
   const ok = (await canQueue(sb, NO_LIMIT.includes(from))) && (await enqueue(sb, { reelId: l.id, url: l.url, caption, from, me }));
@@ -197,7 +207,7 @@ async function handle(m: Msg) {
     const { data } = await sb.from('ig_reels').select('caption,result').eq('reel_id', reelId).maybeSingle();
     // 12/25 이전에 게시글 결과가 바로 앞 릴스에 잘못 저장된 것은 쓰지 않음 (캡션이 비어 있고, 뮤즈나 녹화로 읽은 표시가 없음)
     const wrong = !!caption && !data?.caption && !/^(뮤즈|녹화)/.test((data?.result as Match | undefined)?.by || '');
-    if (data?.result && !wrong && done(data.result as Match)) result = await refresh(data.result as Match); // 옛 방식 결과는 다시 분석
+    if (data?.result && !wrong && done(data.result as Match)) result = await reuse(sb, reelId, data.result as Match); // 옛 방식 결과는 다시 분석
   }
   if (!result && sb) {
     const over = await overLimit(sb, from);

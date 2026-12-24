@@ -48,7 +48,7 @@ export function missingNames(names: string[], skills: Skill[]): string[] {
   });
 }
 
-export function matchSkills(names: string[], skills: Skill[], max = 5): Hit[] {
+export function matchSkills(names: string[], skills: Skill[], max = 10): Hit[] {
   const out: Hit[] = [];
   for (const name of names.map(enName)) {
     const a = n(name), c = core(name);

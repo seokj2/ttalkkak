@@ -25,6 +25,7 @@ export type Match = {
   names?: string[]; // 릴스에서 읽은 스킬·도구 이름
   script?: string; // 말한 내용 그대로 (대본)
   apps?: { name: string; what: string }[]; // 스킬이 아니라 앱·도구를 소개한 릴스
+  appSeen?: boolean; // 앱 소개인지까지 본 결과. 없으면 다시 쓸 때 한 번 더 봄
   by?: string; // 화면을 읽은 모델과 쓴 토큰
   off?: boolean; // 캡션만 봐도 AI와 상관없는 게 분명한 릴스
   err?: string; // 영상을 못 읽었으면 그 이유
@@ -88,14 +89,15 @@ const SEE = (caption: string, withVideo: boolean) => `인스타 릴스나 게시
 - 모든 문장 값은 한국어로 써.
 - "skill_intro": Claude 스킬, Claude Code·Codex 같은 AI 에이전트용 스킬·플러그인·MCP·깃허브 도구를 소개하거나 추천하는 릴스면 true.
 - "skill_names": 릴스에 나온 스킬·도구·깃허브 저장소 이름을 화면·자막·음성·캡션에서 하나도 빠뜨리지 말고 적어. 잠깐 지나가는 화면 글자도 봐. 말로만 나온 이름은 원래 영어 이름으로 적어 (예: 테이스트 → Taste, 임페커블 → Impeccable). 없으면 빈 배열. 예시 화면의 앱 목록이나 아이콘에 스쳐 나온 이름은 빼고, 소개하거나 쓰라고 한 것만 적어.
+- "app_intro": 스킬·플러그인이 아니라 AI 앱·프로그램·웹사이트·서비스를 써보라고 소개하거나 추천하는 릴스면 {"name": "앱 이름. 끝까지 안 나오면 빈 문자열", "what": "무엇을 해주는지 한국어 30자 안쪽"}. 이름을 숨기고 "제가 쓰는 AI"라고만 해도 적어. AI로 만든 사진·영상·글 같은 결과물을 보여주고 따라 하게 하는 릴스거나, 소개하는 앱이 없으면 null.
 - "script": 영상에서 말한 내용을 처음부터 끝까지 그대로 받아 적어. 말이 없으면 빈 문자열.
 - "off_topic": 요리, 운동, 여행, 패션, 반려동물, 일상, 뉴스처럼 AI와 상관없는 릴스가 분명할 때만 true. 캡션이 짧거나, 무엇에 관한 것인지 애매하거나, AI·자동화·앱·웹사이트·디자인·개발·업무 얘기가 조금이라도 있으면 false.
 - "output"은 영상 화면에 AI로 만든 구체적인 결과물이 실제로 보일 때만 그 종류를 적어. 사람이 말로 팁·비교·후기·노하우를 설명하는 영상이면, AI 얘기를 하더라도 "none".
 
 캡션:
-"""${caption.slice(0, 2000)}"""
+"""${caption.slice(0, 3500)}"""
 
-JSON 하나만: {"ai": AI 도구나 AI 결과물을 다루는 릴스면 true, "off_topic": true 또는 false, "skill_intro": true 또는 false, "skill_names": ["이름", ...], "script": "말한 내용", "skill_what": "skill_intro면 소개된 스킬들이 하는 일 한 문장, 아니면 빈 문자열", "output": "image" | "video" | "text" | "automation" | "app" | "none", "shows": "output이 none이 아니면 화면에 나온 결과물의 모습 한 문장, none이면 빈 문자열", "summary": "릴스 내용 한 줄"}`;
+JSON 하나만: {"ai": AI 도구나 AI 결과물을 다루는 릴스면 true, "off_topic": true 또는 false, "skill_intro": true 또는 false, "skill_names": ["이름", ...], "app_intro": {"name": "", "what": ""} 또는 null, "script": "말한 내용", "skill_what": "skill_intro면 소개된 스킬들이 하는 일 한 문장, 아니면 빈 문자열", "output": "image" | "video" | "text" | "automation" | "app" | "none", "shows": "output이 none이 아니면 화면에 나온 결과물의 모습 한 문장, none이면 빈 문자열", "summary": "릴스 내용 한 줄"}`;
 
 // 2단계: 1단계 설명과 ㄸㄲ 결과물 설명만 비교 (글만)
 const PICK = (c: Cand[], output: string, shows: string) => `AI 프롬프트 사이트 "딸깍"의 매칭이야.
@@ -215,7 +217,7 @@ export async function matchReel(caption: string, urls?: string | string[], onlyV
     const shows = String(seen.shows || '').slice(0, 200);
     const heard = [...new Set([...(Array.isArray(seen.skill_names) ? seen.skill_names : []).map(String), ...(read?.names || [])])].slice(0, 30);
     const names = seen.skill_intro ? await toEnglish(heard) : heard;
-    const base: Match = { v: VERSION, names, script: read?.script || String(seen.script || '').slice(0, 6000), ...(by ? { by } : {}), ...(videoErr ? { err: videoErr } : {}), ai: !!seen.ai, ...(seen.off_topic === true && !seen.ai && !seen.skill_intro && !names.length ? { off: true } : {}), output, shows, summary: String(seen.summary || '').slice(0, 200), id: null, confidence: 0, via, reason: '', hook: '', skillIntro: false };
+    const base: Match = { v: VERSION, names, script: read?.script || String(seen.script || '').slice(0, 6000), ...(by ? { by } : {}), ...(videoErr ? { err: videoErr } : {}), ai: !!seen.ai, ...(seen.off_topic === true && !seen.ai && !seen.skill_intro && !names.length ? { off: true } : {}), output, shows, summary: String(seen.summary || '').slice(0, 200), id: null, confidence: 0, via, ...(via === 'video' ? { appSeen: true } : {}), reason: '', hook: '', skillIntro: false };
     if (seen.skill_intro) {
       const all = await allSkills();
       const same = matchSkills(names, all);
@@ -224,10 +226,17 @@ export async function matchReel(caption: string, urls?: string | string[], onlyV
       const skills = same.length ? same : searchSkills(String(seen.skill_what || base.summary), all, 3).map(({ k }) => ({ id: k.id, r: k.r, ko: k.ko }));
       return { ...base, ai: true, skillIntro: true, skills, similar: !same.length && !!skills.length, reason: names.length ? '읽은 이름: ' + names.join(', ') : '이름이 안 나온 릴스' };
     }
+    // 스킬이 아니라 앱을 소개한 릴스. 캡션만 본 것은 짐작이라 쓰지 않음
+    const app = seen.app_intro as { name?: unknown; what?: unknown } | null | undefined;
+    const tidy = (x: unknown, n: number) => String(x || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const apps = via === 'video' && app && typeof app === 'object' && (tidy(app.name, 40) || tidy(app.what, 40)) ? [{ name: tidy(app.name, 40), what: tidy(app.what, 40) }] : undefined;
+    if (apps && (output === 'none' || !shows)) return { ...base, ai: true, apps, reason: '앱을 소개한 릴스' };
     if (!base.ai || output === 'none' || !shows) return { ...base, reason: '결과물이 나오지 않는 릴스' };
     const p = await askText(PICK(c, output, shows));
     if (!p) return null;
     const id = typeof p.id === 'string' && ids.has(p.id) ? p.id : null;
+    // 똑같이 만들 수 있는 ㄸㄲ이 있으면 그걸, 없으면 무슨 앱을 소개했는지 알려줌
+    if (apps && !(id && Number(p.confidence) >= 0.75)) return { ...base, ai: true, apps, reason: '앱을 소개한 릴스' };
     return {
       ...base,
       id,
@@ -265,6 +274,10 @@ export async function matchReel(caption: string, urls?: string | string[], onlyV
   if (caption.trim().length < 10) { lastError ||= 'no caption'; return null; }
   return decide(await askText(SEE(caption, false)), watched ? 'video' : 'caption') // watched: 뮤즈가 영상을 보고 적은 글;
 }
+
+/** 영상을 직접 본 사람(뮤즈)이 적어 준 글로 고름 */
+export const matchText = (x: { shows?: string; names?: string[]; script?: string; caption?: string }) => matchReel(
+  `(아래는 영상을 직접 본 사람이 적은 것이라, 화면에 보인 것으로 봐도 돼)\n[화면에 보이는 것] ${(x.shows || '').slice(0, 700) || '적지 않음'}\n[나온 이름] ${(x.names || []).join(', ').slice(0, 200) || '없음'}\n[말한 내용] ${(x.script || '').slice(0, 1500) || '대사 없음'}\n[캡션] ${(x.caption || '').slice(0, 600)}`, undefined, false, true);
 
 export const SIMILAR = '같은 스킬은 아직 딸깍에 없어서 비슷한 걸 골랐어요.';
 const PAGE_ONLY = '인스타가 영상 대신 페이지 주소만 줌';
@@ -312,6 +325,11 @@ export async function settle(m: Match): Promise<Match> {
 }
 /** 저장된 결과를 다시 쓸 때, 그 사이 딸깍에 새로 올라온 스킬까지 넣음 */
 export async function refresh(m: Match): Promise<Match> {
+  // 앱 소개를 알아보기 전에 '맞는 ㄸㄲ이 없다'고 저장한 결과는 적어 둔 대본으로 다시 봄
+  if (m.ai && !m.skillIntro && !m.apps && !m.appSeen && !matched(m) && m.script) {
+    const t = await matchText({ shows: m.shows, names: m.names, script: m.script, caption: m.summary }).catch(() => null);
+    if (t) return settle({ ...t, by: m.by, names: m.names, script: m.script, err: undefined });
+  }
   if (!m.skillIntro || !m.names?.length) return m;
   const now = matchSkills(m.names, await allSkills());
   if (now.length) return { ...m, skills: now, similar: false, apps: undefined };
@@ -327,10 +345,10 @@ export const traceText = (m: Match | null) => `[분석 기록] ${!m ? '실패: '
 export function replyText(m: Match | null): string {
   if (m ? blind(m) : lastError === PAGE_ONLY || lastError.startsWith('영상이 아닌')) return NEED_VIDEO;
   if (!m) return '지금은 분석이 잠깐 안 돼요. 조금 뒤에 다시 보내주세요.';
-  if (m.apps?.length) return NOT_SKILL + '\n' + m.apps.map((x) => x.name + (x.what ? ': ' + x.what : '')).join('\n');
+  if (m.apps?.length) return NOT_SKILL + '\n' + m.apps.map((x) => (x.name || '이름은 안 나왔어요') + (x.what ? ': ' + x.what : '')).join('\n');
   if (m.skillIntro)
     return m.skills?.length
-      ? (m.similar ? similarText(m) : '릴스에 나온 스킬이에요') + '\n' + m.skills.map((k) => `${k.r}\n${SITE}/skills/${k.id}`).join('\n')
+      ? (m.similar ? similarText(m) : '릴스에 나온 스킬이에요') + '\n' + m.skills.slice(0, 7).map((k) => `${k.r}\n${SITE}/skills/${k.id}`).join('\n')
       : `릴스에 나온 스킬은 아직 딸깍에 없어요. 스킬 순위에서 비슷한 걸 찾아보세요.\n${SITE}/skills`;
   if (!m.ai) return 'AI로 만든 릴스를 보내주시면 딸깍에서 비슷한 ㄸㄲ을 찾아드려요.';
   if (m.output === 'none') return '설명 위주 릴스라 따라 할 결과물을 못 찾았어요. AI로 만든 결과물이 나오는 릴스를 보내주세요.';
