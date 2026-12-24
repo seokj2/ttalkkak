@@ -7,7 +7,6 @@
 
 ## 지금 하는 일
 - 없음. 채팅에서 하던 것은 모두 올림 (12/25 02:40). **이제 클로드 코드에서 이어서 작업**
-- 돌고 있거나 승인을 기다리는 작업: `skill-check` 실행 51635942599 (릴스에 나온 스킬 6개 마지막 검사)
 
 ## 결정 기다리는 것 (준석)
 - **프롬프트 ㄸㄲ과 스킬순위 분류 통일.** 준석님이 통일하자고 먼저 말씀함. 제안한 안 (아직 답 없음):
@@ -19,7 +18,7 @@
 - 공개 중인데 Claude 검사가 빠진 25개를 검사할지 (`skill-check` 작업, 승인과 비용 필요)
 
 ## 다음 할 일
-1. 릴스에 나온 스킬 6개(astryx, hairline, headroom, gsd-core, magic-mcp, Motionsites-AI/claude-skill)의 마지막 보안 검사를 `skill-check` 의 `cand` + `repos` 로 실행해 둠. 준석님 승인 뒤 결과를 보고 `skill-publish`(open) 로 공개
+1. 릴스에 나온 스킬 6개(astryx, hairline, headroom, gsd-core, magic-mcp, Motionsites-AI/claude-skill)는 Claude 보안 검사를 모두 통과. 남은 것은 관리자 스킬 화면의 외부 업체 검사와 공개 (준석님 관리자 로그인 필요)
 2. 공개 보류 기준 '공격·우회용'이 이름에 crack 이 든 것까지 잡음(spritecast, codex-on-crack, agent-sprite-forge 등). `scripts/publish/run.mjs` 의 `ATTACK` 을 좁히기
 3. 실제 DM 확인 남은 것: 캡션 판단을 Claude Haiku 로 바꾼 뒤 릴스·게시글, 게시글 링크 붙여넣기, 대사 없는 결과물 영상, "아직 딸깍에 없는 스킬"
 4. MCP "최적 방법"(`lib/ways.ts`)을 자주 하는 일 10개로 넓히기. 지금 4개(유튜브, PDF·논문, 발표자료, 엑셀). 직접 해보고 되는 것만 넣기
