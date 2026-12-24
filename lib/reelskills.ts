@@ -27,11 +27,21 @@ const inside = (name: string) => {
   return Object.keys(INSIDE).find((r) => INSIDE[r].some((x) => n(x) === a));
 };
 
+// 소리 나는 대로 한글로 적힌 이름 (띄어쓰기 없이)
+const KO: Record<string, string> = {
+  임페커블: 'Impeccable', 임페카블: 'Impeccable', 슈퍼파워: 'Superpowers', 슈퍼파워즈: 'Superpowers', 슈퍼파워스: 'Superpowers', 테이스트: 'Taste Skill',
+  지스택: 'gstack', 쥐스택: 'gstack', g스택: 'gstack', 리모션: 'Remotion', 하이퍼프레임: 'Hyperframes', 하이퍼프레임즈: 'Hyperframes', 하이퍼프레임스: 'Hyperframes',
+  휴머나이저: 'Humanizer', 포니테일: 'Ponytail', 프론트엔드디자인: 'frontend-design', 스킬크리에이터: 'Skill Creator', 그릴미: 'Grill me',
+  파인드스킬: 'Find skills', 파인드스킬즈: 'Find skills', 파인드스킬스: 'Find skills', 에밀코왈스키: 'Emil Kowalski', 에밀코왈스키디자인: 'Emil Kowalski Design',
+  유아이유엑스프로맥스: 'UI UX Pro Max', uiux프로맥스: 'UI UX Pro Max', 지에스디: 'GSD', 모션사이트: 'MotionSites', 모션사이츠: 'MotionSites', 아스트릭스: 'Astryx', 헤드룸: 'Headroom', 매직mcp: 'Magic MCP',
+};
+export const enName = (s: string) => KO[n(s)] || KO[core(s)] || s;
+
 export type Hit = { id: string; r: string; ko: string };
 
 /** 릴스에서 읽었지만 딸깍에 없는 스킬 이름. 앱·AI 이름처럼 스킬이 아닌 것은 뺌 */
 export function missingNames(names: string[], skills: Skill[]): string[] {
-  return names.filter((x) => {
+  return [...new Set(names.map(enName))].filter((x) => {
     const a = n(x), c = core(x);
     if (/^(https?:\/\/|www\.)|^[\w-]+\.(sh|com|io|ai|dev|kr|org|net|studio|app)$/i.test(x.trim())) return false; // 사이트 주소
     return c.length >= 3 && !VAGUE.has(c) && !VAGUE.has(a) && !TOOL.test(c) && !matchSkills([x], skills).length;
@@ -40,17 +50,17 @@ export function missingNames(names: string[], skills: Skill[]): string[] {
 
 export function matchSkills(names: string[], skills: Skill[], max = 5): Hit[] {
   const out: Hit[] = [];
-  for (const name of names) {
+  for (const name of names.map(enName)) {
     const a = n(name), c = core(name);
     const home = skills.find((k) => k.r.toLowerCase() === inside(name));
     if (home) { if (!out.some((h) => h.id === home.id)) out.push({ id: home.id, r: home.r, ko: home.ko }); continue; }
-    if (c.length < 3 || VAGUE.has(c) || VAGUE.has(a) || (TOOL.test(c) && !/skill|스킬/i.test(name))) continue;
     // owner/repo 로 적혀 있으면 똑같은 저장소만
     if (/^[\w.-]+\/[\w.-]+$/.test(name.trim())) {
       const k = skills.find((x) => x.r.toLowerCase() === name.trim().toLowerCase());
       if (k && !out.some((h) => h.id === k.id)) out.push({ id: k.id, r: k.r, ko: k.ko });
       continue;
     }
+    if (c.length < 3 || VAGUE.has(c) || VAGUE.has(a) || (TOOL.test(c) && !/skill|스킬/i.test(name))) continue;
     let best: { k: Skill; v: number } | null = null;
     for (const k of skills) {
       const [owner, repo] = k.r.split('/').map(n), raw = k.r.split('/')[1] || '', rc = core(raw), who = owner.replace(/(ai|labs?|hq|dev|official|app)$/, ''), sk = k.sk.map((x) => core(x[0]));

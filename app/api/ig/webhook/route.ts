@@ -5,7 +5,7 @@ import { after, NextResponse } from 'next/server';
 import { admin, candidates, deepReel, FIRST_ONLY, lastError, matchReel, metaHost, missingText, NEED_VIDEO, NOT_SKILL, refresh, settle, replyCard, replyText, SIMILAR, similarText, traceText, UNREAD, VERSION, type Match } from '@/lib/reelmatch';
 import { SITE } from '@/lib/site';
 import { send } from '@/lib/igsend';
-import { answer, canQueue, enqueue, igLink, QUEUED } from '@/lib/reelqueue';
+import { answer, canQueue, enqueue, igLink, QUEUED, saveReel } from '@/lib/reelqueue';
 import { getRecipe } from '@/lib/db';
 import { fillMissing } from '@/lib/outcomes';
 
@@ -151,8 +151,9 @@ async function byLink(sb: NonNullable<ReturnType<typeof admin>>, from: string, m
   const over = await overLimit(sb, from);
   if (over) return void (await send(from, over, me));
   const ok = (await canQueue(sb, NO_LIMIT.includes(from))) && (await enqueue(sb, { reelId: l.id, url: l.url, caption, from, me }));
-  await send(from, ok ? QUEUED : NEED_VIDEO, me);
-  await sb.from('ig_dm_log').insert({ sender: from, reel_id: l.id, analyzed: ok, send_error: ok ? 'queued' : 'queue full' });
+  if (typeof ok === 'object') await answer(from, me, ok);
+  else await send(from, ok ? QUEUED : NEED_VIDEO, me);
+  await sb.from('ig_dm_log').insert({ sender: from, reel_id: l.id, analyzed: !!ok, send_error: ok ? 'queued' : 'queue full' });
 }
 
 async function handle(m: Msg) {
@@ -210,12 +211,15 @@ async function handle(m: Msg) {
     const isReel = reel.type === 'ig_reel' || reel.type === 'reel';
     let urls = own;
     if (isReel) { const s = await shareUrls(msg.mid); note = s.note + ' / 받은 주소: ' + (!own[0] ? '없음' : isPage(own[0]) ? '인스타 페이지' : '파일'); urls = [...own.filter((u) => !isPage(u)), ...s.urls, ...own.filter(isPage)]; }
-    result = await Promise.race([matchReel(caption, urls, isReel), new Promise<null>((r) => setTimeout(() => r(null), 200e3))]);
+    result = await Promise.race([matchReel(caption, urls, isReel).catch((e) => { console.error('ig match', e); return null; }), new Promise<null>((r) => setTimeout(() => r(null), 200e3))]);
   }
   if (fresh && result) result = await settle(result);
   if (fresh && !result) console.error('ig analyze failed', reelId, lastError, 'url:', !!reel.payload?.url, 'caption:', caption.length);
   if (sb) {
-    if (fresh && result && reelId && (result.via === 'video' || !reel.payload?.url)) await sb.from('ig_reels').upsert({ reel_id: reelId, caption: caption.slice(0, 2000), result });
+    if (fresh && result && reelId && (result.via === 'video' || !reel.payload?.url)) {
+      const e = await saveReel(sb, reelId, caption, result, from);
+      if (e) console.error('ig save', e);
+    }
   }
   // 운영자가 영상을 못 받은 릴스를 공유한 뒤 바로 녹화·캡처를 보내면, 그 결과를 릴스에 저장해 다음부터 공유만 해도 답함
   if (sb && fresh && !reelId && ['image', 'video'].includes(String(reel.type)) && NO_LIMIT.includes(from) && result?.via === 'video' && !result.similar && (result.skills?.length || result.id)) {
@@ -223,8 +227,8 @@ async function handle(m: Msg) {
     if (last?.reel_id && Date.now() - new Date(last.created_at).getTime() < 36e5) {
       const { data: had } = await sb.from('ig_reels').select('result').eq('reel_id', last.reel_id).maybeSingle();
       if (!done(had?.result as Match | undefined)) {
-        const { error } = await sb.from('ig_reels').upsert({ reel_id: last.reel_id, caption: '', result: { ...result, by: '녹화: ' + (result.by || '') } });
-        note = error ? '릴스에 저장 실패: ' + error.message.slice(0, 60) : '바로 앞에 공유한 릴스에 저장함';
+        const error = await saveReel(sb, last.reel_id, '', { ...result, by: '녹화: ' + (result.by || '') }, from);
+        note = error ? '릴스에 저장 실패: ' + error.slice(0, 60) : '바로 앞에 공유한 릴스에 저장함';
       }
     }
   }
@@ -248,9 +252,14 @@ async function handle(m: Msg) {
   const link = ask ? igLink(reel.payload?.url) : null;
   if (sb && link) return byLink(sb, from, me, link, caption);
   const card = ask ? null : replyCard(result, img);
-  // 인스타가 영상을 안 준 릴스는 뮤즈가 읽도록 대기 목록에 넣음
+  // 인스타가 영상을 안 줬거나 분석이 실패한 릴스는 뮤즈가 읽도록 대기 목록에 넣음
   const page = (reel.payload?.url && isPage(reel.payload.url) && reel.payload.url) || '';
-  const queued = !!sb && !!reelId && !!page && !card && replyText(result) === NEED_VIDEO && (await canQueue(sb, NO_LIMIT.includes(from))) && (await enqueue(sb, { reelId, url: page, caption, from, me }));
+  const queued = !!sb && !!reelId && !!page && !card && (!result || replyText(result) === NEED_VIDEO) && (await canQueue(sb, NO_LIMIT.includes(from))) && (await enqueue(sb, { reelId, url: page, caption, from, me }));
+  if (typeof queued === 'object') { // 넣으려는 사이 다른 쪽이 다 읽음
+    const good = await answer(from, me, queued);
+    await sb?.from('ig_dm_log').insert({ sender: from, reel_id: reelId, analyzed: true, matched: queued.id ?? null, send_error: good ? null : 'answer failed' });
+    return;
+  }
   if (card && result?.similar) await send(from, similarText(result), me);
   let err = queued ? await send(from, QUEUED, me) : ask ? await send(from, FIRST_ONLY, me) : card ? await send(from, card, me) : 'no card';
   if (err && !queued && !ask) err = (card ? 'card: ' + err + ' / ' : '') + ((await send(from, replyText(result), me)) || 'text ok');
@@ -266,7 +275,7 @@ async function handle(m: Msg) {
       else console.error('ig deep failed', reelId, lastError);
     });
   }
-  if (sb) await sb.from('ig_dm_log').insert({ sender: from, reel_id: reelId || null, analyzed: fresh && !!result, matched: result?.id ?? null, send_error: [result ? '' : 'analyze: ' + (lastError || '?'), err].filter(Boolean).join(' / ') || null });
+  if (sb) await sb.from('ig_dm_log').insert({ sender: from, reel_id: reelId || null, analyzed: fresh && (!!result || queued), matched: result?.id ?? null, send_error: [result ? '' : 'analyze: ' + (lastError || '?'), err].filter(Boolean).join(' / ') || null });
 }
 
 export async function POST(req: Request) {
