@@ -42,7 +42,7 @@ async function rest(q, init = {}) {
   if (!r.ok) throw new Error(`DB ${r.status} ${t.slice(0, 200)}`);
   return t ? JSON.parse(t) : null;
 }
-const insert = (row) => DRY ? null : rest('skills_extra?on_conflict=r', { method: 'POST', headers: { prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify(row) });
+const insert = (row) => DRY ? null : rest('skills_extra?on_conflict=r', { method: 'POST', headers: { prefer: ONLY.length ? 'resolution=merge-duplicates' : 'resolution=ignore-duplicates' }, body: JSON.stringify(row) });
 
 async function gh(p) {
   for (let i = 0; i < 4; i++) {
@@ -160,7 +160,7 @@ async function one(repo, exists) {
       const rf = fs.readdirSync(dir).find((f) => /^readme\.md$/i.test(f));
       d = await describe(repo, skills, rf ? fs.readFileSync(path.join(dir, rf), 'utf8').slice(0, 5000) : '');
       if (!d) return 'retry';
-      if (d.skill_repo === false) {
+      if (d.skill_repo === false && !ONLY.length) { // 콕 집어 넣은 저장소는 다른 프로그램에 딸린 스킬이어도 받음
         await insert({ ...base, ko: String(d.ko || '').slice(0, 60), status: 'rejected', checks: { ...checks, why: '스킬 배포용 저장소가 아님' } });
         return 'notskill';
       }
@@ -212,8 +212,11 @@ if (!ONLY.length) for (const t of TOPICS) for (let pg = 1; pg <= 10; pg++) {
   await sleep(2200);
   if ((j?.items || []).length < 100) break;
 }
+// 전에 '스킬 배포용이 아님'으로 자동 제외된 것만 다시 봄. 사람이 내린 것은 건드리지 않음
+const again = (h) => ONLY.length > 0 && h.status === 'rejected' && h.checks?.why === '스킬 배포용 저장소가 아님';
 const queue = [...found.values()].filter((r) => {
   const k = r.full_name.toLowerCase(), h = have.get(k);
+  if (h && again(h)) return true;
   return h ? h.status === 'pending' && !h.checks?.scan : !seedRepos.includes(k);
 }).sort((a, b) => b.stargazers_count - a.stargazers_count).slice(0, LIMIT);
 console.log(`찾은 저장소 ${found.size}개, 이번에 처리할 것 ${queue.length}개`);
@@ -224,7 +227,8 @@ await Promise.all(Array.from({ length: WORKERS }, async () => {
   while (next < queue.length && Date.now() < END && !fatal) {
     const repo = queue[next++], t0 = Date.now();
     let st;
-    try { st = await one(repo, have.get(repo.full_name.toLowerCase())); } catch (e) { st = 'error'; console.log('오류', String(e).slice(0, 200)); if (/로그인|DB 40[13]/.test(String(e))) fatal = String(e); }
+    const h = have.get(repo.full_name.toLowerCase());
+    try { st = await one(repo, h && again(h) ? undefined : h); } catch (e) { st = 'error'; console.log('오류', String(e).slice(0, 200)); if (/로그인|DB 40[13]/.test(String(e))) fatal = String(e); }
     count[st] = (count[st] || 0) + 1;
     console.log(`${repo.full_name} ★${repo.stargazers_count} ${st} ${Math.round((Date.now() - t0) / 1000)}초 | ${JSON.stringify(count)}`);
   }

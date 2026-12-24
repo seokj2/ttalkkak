@@ -1,4 +1,4 @@
-# 검사를 모두 통과한 검토 대기 스킬을 한꺼번에 공개 (직접 실행만, 자동 일정 없음)
+# 검토 대기 스킬을 한꺼번에 공개 (직접 실행만, 자동 일정 없음)
 name: skill-publish
 on:
   workflow_dispatch:
@@ -6,6 +6,10 @@ on:
       hold:
         description: '공개하지 않을 저장소 (띄어쓰기로 구분)'
         default: 'morluto/rea'
+      open:
+        description: '위험 표시가 있어도 표시를 붙여 공개 (빼가기·공격용·가짜 의심·검사 안 한 것은 제외)'
+        type: boolean
+        default: false
       hide:
         description: '사이트에서 내릴 저장소 (띄어쓰기로 구분)'
         default: ''
@@ -30,5 +34,6 @@ jobs:
           SUPABASE_URL: https://mqwlbwnbyvitpyepbklt.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
+          OPEN: ${{ inputs.open }}
           HOLD: ${{ inputs.hold }}
           HIDE: ${{ inputs.hide }}

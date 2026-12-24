@@ -11,7 +11,7 @@ import { Ages } from '@/components/AdminEvals';
 import { allRecipes, counts, profileNames, starData } from '@/lib/db';
 import { fmtStars, installCmd } from '@/lib/seed';
 import { allSkills } from '@/lib/skills';
-import { CHK_V, buildMeta, readMeta, stale } from '@/lib/skillmeta';
+import { CHK_V, buildMeta, readMeta, riskOf, stale } from '@/lib/skillmeta';
 import { combosFor, nameOf } from '@/lib/combos';
 
 
@@ -39,9 +39,23 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
   const byId = new Map(all.map((k) => [k.id, k]));
   const combos = combosFor(r.id, (k) => byId.has(k));
   const related = all.filter((k) => k.id !== r.id && k.cat === r.cat).sort((a, b) => stars(b) - stars(a)).slice(0, 3);
+  const old = meta?.pushed && Date.now() - new Date(meta.pushed).getTime() > 180 * 864e5;
   const facts: [string, React.ReactNode][] = [
     ['GitHub 별', <span key="s" className="mono">★ {fmtStars(stars(r))}</span>],
+    ...(old ? [['마지막 업데이트', new Date(meta!.pushed!).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long' })] as [string, React.ReactNode]] : []),
+    ...(meta?.pushed && !meta.license ? [['라이선스', '표시 없음'] as [string, React.ReactNode]] : []),
   ];
+  const risk = riskOf(meta);
+  const lines = (
+    <div className="sklines">
+      {r.sk.map(([n, d]) => { const cmd = installCmd(r, n); return (
+        <div key={n} className="skl">
+          <div><b>{n}</b>{d && <span>{d}</span>}</div>
+          <div className="cmd"><code className="mono">{cmd}</code><Copy text={cmd} /></div>
+        </div>
+      ); })}
+    </div>
+  );
   return (
     <div className="wrap skpg">
       <div className="skh">
@@ -148,19 +162,12 @@ export default async function SkillPage({ params }: { params: Promise<{ id: stri
             </section>
           )}
 
-          {meta?.chk?.v === CHK_V && !!meta.chk.skills && <SkillCheck meta={meta} />}
+          {meta && (risk || (meta.chk?.v === CHK_V && !!meta.chk.skills)) && <SkillCheck meta={meta} />}
 
           {r.sk.length > 0 && (
             <section>
               <h2>설치해서 계속 쓰기</h2>
-              <div className="sklines">
-                {r.sk.map(([n, d]) => { const cmd = installCmd(r, n); return (
-                  <div key={n} className="skl">
-                    <div><b>{n}</b>{d && <span>{d}</span>}</div>
-                    <div className="cmd"><code className="mono">{cmd}</code><Copy text={cmd} /></div>
-                  </div>
-                ); })}
-              </div>
+              {risk ? <details className={'gate ' + risk}><summary>주의할 점을 확인했어요. 설치 명령 보기</summary>{lines}</details> : lines}
             </section>
           )}
         </div>

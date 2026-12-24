@@ -1093,3 +1093,11 @@ html{scrollbar-gutter:stable}
 .safe .will li+li{margin-top:12px}
 .safe .will b{display:block;font-weight:700;color:var(--ink)}
 .safe .will span{display:block;font-size:14px;color:#5a6370}
+
+/* 위험 표시가 있는 스킬: 확인해야 설치 명령이 보임 */
+.gate>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:10px 16px;border:1px solid #d98a00;font-size:15px;font-weight:700;color:#8a5a00;cursor:pointer;list-style:none}
+.gate>summary::-webkit-details-marker{display:none}
+.gate>summary::after{content:'';flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.gate[open]>summary::after{transform:rotate(-135deg)}
+.gate[open]>summary{margin-bottom:12px}
+.gate.bad>summary{border-color:#c22534;color:#c22534}

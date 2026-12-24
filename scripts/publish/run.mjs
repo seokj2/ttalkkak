@@ -1,9 +1,10 @@
-// 검토 대기 중 관리자 화면의 '공개 가능'과 같은 조건을 모두 통과한 것만 공개. 준석님이 요청할 때만 직접 실행
+// 검토 대기 중인 스킬을 공개. OPEN=1 이면 위험 표시가 있어도 페이지에 표시를 붙여 공개하고(준석님 결정, 12/25), 아니면 검사를 모두 통과한 것만. 준석님이 요청할 때만 직접 실행
 import { readFileSync, appendFileSync } from 'node:fs';
 const { SUPABASE_URL: U, SUPABASE_SERVICE_ROLE_KEY: K, GITHUB_TOKEN: G, GITHUB_STEP_SUMMARY: S } = process.env;
 const HOLD = (process.env.HOLD || '').toLowerCase().split(/\s+/).filter(Boolean); // 공개하지 않을 것
 const HIDE = (process.env.HIDE || '').toLowerCase().split(/\s+/).filter(Boolean); // 이미 공개됐으면 내릴 것
 const h = { apikey: K, authorization: `Bearer ${K}`, 'content-type': 'application/json' };
+const OPEN = process.env.OPEN === '1' || process.env.OPEN === 'true';
 const log = (t) => { console.log(t); if (S) appendFileSync(S, t + '\n'); };
 const db = async (path, o = {}) => {
   const r = await fetch(`${U}/rest/v1/${path}`, { ...o, headers: { ...h, ...o.headers } });
@@ -12,6 +13,10 @@ const db = async (path, o = {}) => {
 };
 // components/AdminSkills.tsx 의 reasons() 와 같은 기준
 const TOPIC = /trad(e|er|ing)|주식|매매|captcha|bypass|crack|red ?team|offensive|exploit|bug ?hunt|ctf|scrap|공격|해킹|사주|명반|자미두수|연애/i;
+const ATTACK = /captcha|bypass|crack|red ?team|offensive|exploit|bug ?hunt|공격|해킹/i;
+// 페이지에 표시만 하고 공개해도 되는 이유
+const SOFT = new Set(['Claude caution', '외부 업체 실패', '위험한 명령', '민감한 주제', '라이선스 없음', '오래됨']);
+export const blocks = (r, open = OPEN) => reasons(r).filter((w) => !open || !SOFT.has(w));
 const failed = (e) => Object.values(e?.by || {}).filter((x) => x.fail > 0).length >= 2 || (e?.flags || []).some((f) => f.status === 'fail' && /^(Gen|Socket)/.test(f.by) && f.risk === 'CRITICAL');
 export const reasons = (r) => {
   const c = r.checks || {}, v = c.ai?.verdict, out = [];
@@ -23,6 +28,9 @@ export const reasons = (r) => {
   if (!c.license || c.license === 'NOASSERTION') out.push('라이선스 없음');
   if ((c.pushedDays ?? 0) > 180) out.push('오래됨');
   if (HOLD.includes(r.r.toLowerCase())) out.push('따로 보류');
+  // OPEN 이어도 공개하지 않는 것: 정보를 빼가는 내용이 확인된 것, 남의 시스템 공격·보안 확인 우회용
+  if ((c.ai?.findings || []).some((f) => f.type === 'exfil')) out.push('정보 빼가기');
+  if (ATTACK.test(`${r.r} ${r.ko} ${r.about || ''}`)) out.push('공격·우회용');
   if (!/[가-힣]/.test(r.ko || '') || !Array.isArray(r.sk) || !r.sk.length) out.push('설명·설치 정보 없음');
   return out;
 };
@@ -42,7 +50,7 @@ async function main() {
   }
   const why = {}, hold = [], go = [];
   const no = (r, w) => { hold.push([r.r, w]); w.split(', ').forEach((x) => (why[x] = (why[x] || 0) + 1)); };
-  const cand = rows.filter((r) => { const w = reasons(r); if (w.length) no(r, w.join(', ')); return !w.length; });
+  const cand = rows.filter((r) => { const w = blocks(r); if (w.length) no(r, w.join(', ')); return !w.length; });
   for (let i = 0; i < cand.length; i += 8) await Promise.all(cand.slice(i, i + 8).map(async (r) => { const w = await repoNow(r.r); if (w) no(r, w); else go.push(r); }));
   log(`검토 대기 ${rows.length}개 → 공개 ${go.length}개, 남김 ${hold.length}개`);
   if (go.length > 900) throw new Error('예상보다 너무 많아 멈춤');
@@ -62,6 +70,6 @@ async function main() {
   const live = await fetch(`${U}/rest/v1/skills_extra?select=id&status=eq.live&limit=1`, { headers: { ...h, prefer: 'count=exact' } });
   log(`지금 DB에서 공개 중 ${live.headers.get('content-range')?.split('/')[1]}개`);
   log('\n남긴 이유: ' + Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' · '));
-  log('\n따로 걸린 것: ' + hold.filter(([, w]) => /보류|가짜|못 읽음|SKILL/.test(w)).map(([r, w]) => `${r}(${w})`).join(', '));
+  log('\n따로 걸린 것: ' + hold.filter(([, w]) => /보류|가짜|못 읽음|SKILL|빼가기|우회|danger/.test(w)).map(([r, w]) => `${r}(${w})`).join(', '));
 }
 if (process.argv[1]?.endsWith('publish/run.mjs')) await main();

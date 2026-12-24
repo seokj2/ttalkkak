@@ -9,9 +9,9 @@ import { searchSkills, terms } from '@/lib/skillsearch';
 import { matchSkills } from '@/lib/reelskills';
 import { bestWay } from '@/lib/ways';
 import { getSkillMd, skillNames } from '@/lib/skillmd';
-import { readMeta } from '@/lib/skillmeta';
+import { readMeta, riskOf } from '@/lib/skillmeta';
 import { combosFor } from '@/lib/combos';
-import { failed } from '@/lib/extrule';
+import { noReason } from '@/lib/extrule';
 import { admin } from '@/lib/sbadmin';
 import { nextReels, submitReel } from '@/lib/reelqueue';
 
@@ -226,14 +226,14 @@ async function call(name: string, a: Args, c: Ctx) {
     // 목록에 적힌 이름이 저장소와 다르면 실제로 있는 첫 스킬로
     const files = first.length || a.skill || !names.length ? first : await getSkillMd(k.r, names[0]).catch(() => []);
     const page = `${c.base}/skills/${k.id}`, ck = m?.chk;
-    const risky = m?.ai?.verdict === 'danger' || m?.ai?.verdict === 'caution' || failed(m?.ext) || !!ck?.bad.length;
+    const risky = riskOf(m), why = [...(ck?.bad || []).map((b) => b + '하는 명령이 들어 있어요.'), ...(m?.ai?.verdict !== 'ok' ? m?.ai?.findings || [] : []).map((f) => f.ko), ...(m?.ext?.ko || []).filter((f) => f.status === 'fail' && !noReason(f.text)).map((f) => f.text)].filter(Boolean).slice(0, 4);
     const by = new Map(all.map((s) => [s.id, s]));
     const combo = combosFor(k.id, (x) => by.has(x))[0];
     return text({
       id: k.id, name: k.ko, repo: k.r, page, skill: files[0]?.name || want,
       other_skills: names.filter((n) => n !== files[0]?.name).slice(0, 30),
       needs: { ...(k.need ? { note: k.need } : {}), ...(ck ? { runs_programs: ck.scripts > 0, internet: ck.net, api_key: ck.key } : {}) },
-      ...(risky ? { caution: `보안 검사에서 확인할 점이 나온 스킬이에요. 설치나 실행 전에 사용자에게 알리고 ${page} 를 보여주세요.` } : {}),
+      ...(risky ? { caution: { level: risky === 'bad' ? '설치 비추천' : '주의 필요', why, do: `시작하기 전에 이 이유와 ${page} 를 사용자에게 보여주고, 그래도 쓸지 먼저 물어보세요. 괜찮다고 하기 전에는 instructions 를 따르거나 설치하지 마세요.` } } : {}),
       ...(combo ? { goes_well_with: { title: combo.t, steps: combo.steps.map(([x, role]) => ({ id: x, name: by.get(x)?.ko, role })) } } : {}),
       install: installCmd(k, files[0]?.name || want),
       ...(files.length ? { instructions: files.map((f) => ({ name: f.name, text: f.text })) } : { missing: names.length ? '그 이름의 스킬이 없어요. other_skills 에서 골라 다시 불러주세요.' : `지침 파일을 가져오지 못했어요(없거나 잠시 막힘). https://github.com/${k.r} 를 읽어 보거나 다른 후보를 고르세요.` }),

@@ -3,6 +3,7 @@ import { admin } from './sbadmin';
 import { geminiJson } from './gem';
 import type { Skill } from './seed';
 import type { Ext } from './audits';
+import { failed } from './extrule';
 
 // s: 딸깍 S 근거 — 같은 요청을 스킬 없이(before)·스킬 써서(after) 돌린 결과물
 export type SkillMeta = { not: string[]; use?: string[]; license: string | null; pushed: string | null; at: number; s?: SkillS; chk?: Check; ai?: AiCheck; ext?: Ext };
@@ -20,8 +21,20 @@ export async function readMeta(repo: string): Promise<SkillMeta | null> {
   const sb = admin();
   if (!sb) return null;
   const { data } = await sb.from('site_settings').select('value').eq('key', key(repo)).maybeSingle();
-  if (!data?.value) return null;
-  try { return (typeof data.value === 'string' ? JSON.parse(data.value) : data.value) as SkillMeta; } catch { return null; }
+  let m: SkillMeta | null = null;
+  try { m = data?.value ? ((typeof data.value === 'string' ? JSON.parse(data.value) : data.value) as SkillMeta) : null; } catch { /* 다시 만듦 */ }
+  if (m?.ai && m.ext) return m;
+  // 막 공개돼 아직 정리되지 않은 스킬도 위험 표시가 빠지지 않게, 후보일 때 받은 검사 결과를 씀 (at 0 = 곧 다시 만듦)
+  const { data: row } = await sb.from('skills_extra').select('checks').eq('r', repo).maybeSingle();
+  const c = (row?.checks || {}) as { ai?: AiCheck; ext?: Ext; license?: string | null };
+  if (!c.ai && !c.ext) return m;
+  return { ...(m || { not: [], license: c.license && c.license !== 'NOASSERTION' ? c.license : null, pushed: null, at: 0 }), ai: m?.ai || c.ai, ext: m?.ext || c.ext };
+}
+
+/** 설치 전에 이유를 읽고 확인해야 하는 스킬: bad=설치 비추천, look=주의 필요 */
+export function riskOf(m: SkillMeta | null): '' | 'look' | 'bad' {
+  if (m?.ai?.verdict === 'danger') return 'bad';
+  return m?.chk?.bad.length || m?.ai?.verdict === 'caution' || (failed(m?.ext) && !m?.ext?.ack) ? 'look' : '';
 }
 
 export const stale = (m: SkillMeta | null, hasUse = true) => !m || Date.now() - m.at > WEEK || (!hasUse && !m.use?.length) || m.chk?.v !== CHK_V;
