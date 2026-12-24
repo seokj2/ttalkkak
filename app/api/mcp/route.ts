@@ -144,9 +144,9 @@ async function call(name: string, a: Args, c: Ctx) {
     // 프롬프트는 제목에 하려는 일이 절반 넘게 보일 때만
     const recipes = pool.map((r) => ({ r, n: qs.filter((g) => g.some((t) => r.title.toLowerCase().includes(t))).length }))
       .filter((o) => o.n && o.n * 2 > qs.length).sort((x, y) => y.n - x.n).slice(0, 4).map(({ r }) => ({ ...r, url: url(r.id) }));
-    const skills = searchSkills(task, await allSkills(), 10).map(({ k, skills: l }) => ({
-      id: k.id, name: k.ko, repo: k.r, about: (k.about || '').slice(0, 110) || undefined, need: k.need ? k.need.slice(0, 60) : undefined,
-      skills: k.sk.length > 1 ? l.map(([n, d]) => (d ? `${n}: ${d.slice(0, 40)}` : n)) : undefined, page: `${c.base}/skills/${k.id}`,
+    const skills = searchSkills(task, await allSkills(), best ? 3 : 8).map(({ k, skills: l }) => ({
+      id: k.id, name: k.ko, about: (k.about || '').slice(0, 80) || undefined, need: k.need ? k.need.slice(0, 40) : undefined,
+      skills: k.sk.length > 1 ? l.slice(0, 2).map(([n, d]) => (d ? `${n}: ${d.slice(0, 28)}` : n)) : undefined, page: `${c.base}/skills/${k.id}`,
     }));
     if (!best && !recipes.length && !skills.length) return text({ found: false, note: '딸깍에 맞는 방법이 아직 없어요. 평소처럼 직접 도와주세요.' });
     return text({
@@ -176,7 +176,7 @@ async function call(name: string, a: Args, c: Ctx) {
       ...(risky ? { caution: `보안 검사에서 확인할 점이 나온 스킬이에요. 설치나 실행 전에 사용자에게 알리고 ${page} 를 보여주세요.` } : {}),
       ...(combo ? { goes_well_with: { title: combo.t, steps: combo.steps.map(([x, role]) => ({ id: x, name: by.get(x)?.ko, role })) } } : {}),
       install: installCmd(k, files[0]?.name || want),
-      ...(files.length ? { instructions: files.map((f) => ({ name: f.name, text: f.text })) } : { missing: names.length ? '그 이름의 스킬이 없어요. other_skills 에서 골라 다시 불러주세요.' : `지침 파일이 없는 저장소예요. https://github.com/${k.r} 를 읽거나 다른 후보를 고르세요.` }),
+      ...(files.length ? { instructions: files.map((f) => ({ name: f.name, text: f.text })) } : { missing: names.length ? '그 이름의 스킬이 없어요. other_skills 에서 골라 다시 불러주세요.' : `지침 파일을 가져오지 못했어요(없거나 잠시 막힘). https://github.com/${k.r} 를 읽어 보거나 다른 후보를 고르세요.` }),
       how: [
         'instructions 를 따라 사용자가 부탁한 일을 이 대화에서 바로 하세요. 답은 사용자의 언어로. 없는 도구는 가진 도구로 대신하고, 그래서 결과가 달라지는 부분만 짧게 알려주세요.',
         '필요한 프로그램·연결이 없어 제대로 할 수 없으면, 된 척하지 말고 무엇이 필요한지 알려준 뒤 할 수 있는 방법을 제안하세요.',
