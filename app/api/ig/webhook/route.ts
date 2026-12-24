@@ -148,6 +148,9 @@ async function shareUrls(mid?: string): Promise<{ urls: string[]; note: string }
   return { urls: [], note: '조회: ' + note.trim() };
 }
 
+// 영상까지 보고 나온 결과만 저장본으로 인정함. 캡션만 본 실패는 다시 분석
+const done = (r?: Match | null) => !!r && r.v === VERSION && r.via === 'video';
+
 async function handle(m: Msg) {
   const from = m.sender?.id;
   const me = m.recipient?.id;
@@ -186,7 +189,7 @@ async function handle(m: Msg) {
   let result: Match | null = null;
   if (sb && reelId) {
     const { data } = await sb.from('ig_reels').select('result').eq('reel_id', reelId).maybeSingle();
-    if (data?.result && (data.result as Match).v === VERSION) result = data.result as Match; // 옛 방식 결과는 다시 분석
+    if (data?.result && done(data.result as Match)) result = data.result as Match; // 옛 방식 결과는 다시 분석
   }
   if (!result && sb) {
     const [{ count: mine }, { count: all }] = await Promise.all([
@@ -213,9 +216,9 @@ async function handle(m: Msg) {
   // 운영자가 영상을 못 받은 릴스를 공유한 뒤 바로 녹화·캡처를 보내면, 그 결과를 릴스에 저장해 다음부터 공유만 해도 답함
   if (sb && fresh && !reelId && NO_LIMIT.includes(from) && result?.via === 'video' && !result.similar && (result.skills?.length || result.id)) {
     const { data: last } = await sb.from('ig_dm_log').select('reel_id,created_at').eq('sender', from).order('id', { ascending: false }).limit(1).maybeSingle();
-    if (last?.reel_id && Date.now() - new Date(last.created_at).getTime() < 9e5) {
+    if (last?.reel_id && Date.now() - new Date(last.created_at).getTime() < 36e5) {
       const { data: had } = await sb.from('ig_reels').select('result').eq('reel_id', last.reel_id).maybeSingle();
-      if ((had?.result as Match | undefined)?.v !== VERSION) {
+      if (!done(had?.result as Match | undefined)) {
         const { error } = await sb.from('ig_reels').upsert({ reel_id: last.reel_id, caption: '', result });
         note = error ? '릴스에 저장 실패: ' + error.message.slice(0, 60) : '바로 앞에 공유한 릴스에 저장함';
       }
@@ -240,7 +243,7 @@ async function handle(m: Msg) {
   if (err) err = (card ? 'card: ' + err + ' / ' : '') + ((await send(from, replyText(result), me)) || 'text ok');
   if (NO_LIMIT.includes(from)) await send(from, traceText(result) + (note ? '\n' + note : ''), me);
   // 검증용 자세한 분석 (영상 주소가 만료되기 전에)
-  if (sb && reelId && result && !(result as Match & { deep?: unknown }).deep) {
+  if (sb && reelId && result && done(result) && !(result as Match & { deep?: unknown }).deep) {
     const url = reel.payload?.url;
     after(async () => {
       const deep = await deepReel(caption, url);
