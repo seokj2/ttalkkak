@@ -256,8 +256,8 @@ async function handle(m: Msg) {
   const no = card ? await missingText(result) : '';
   if (no) await send(from, no, me);
   if (NO_LIMIT.includes(from)) await send(from, traceText(result) + (note ? '\n' + note : ''), me);
-  // 검증용 자세한 분석 (영상 주소가 만료되기 전에)
-  if (sb && reelId && result && done(result) && !(result as Match & { deep?: unknown }).deep) {
+  // 관리자 검증 화면용 자세한 분석. 제미나이를 써서 평소에는 끔. IG_DEEP=1 이면 켜짐 (영상 주소가 만료되기 전에)
+  if (process.env.IG_DEEP === '1' && sb && reelId && result && done(result) && !(result as Match & { deep?: unknown }).deep) {
     const url = reel.payload?.url;
     after(async () => {
       const deep = await deepReel(caption, url);

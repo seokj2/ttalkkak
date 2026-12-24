@@ -143,6 +143,19 @@ async function claudeSee({ buf, mime }: File, more: File[], caption: string): Pr
   }
 }
 
+// 글만 보고 판단하는 일은 싼 Claude 로. 실패했을 때만 제미나이
+async function askText(prompt: string): Promise<Record<string, unknown> | null> {
+  try {
+    const r = await claude(prompt, { model: process.env.REEL_TEXT_MODEL || 'claude-haiku-5-5', max: 3000 });
+    if (r.ok) return JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1));
+    lastError = 'Claude 글 판단: ' + String(r.error).slice(0, 120);
+  } catch (e) {
+    lastError = 'Claude 글 판단: ' + String(e).slice(0, 120);
+  }
+  console.error(lastError);
+  return gemini([{ text: prompt }]);
+}
+
 async function gemini(parts: unknown[], model = MODEL): Promise<Record<string, unknown> | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) { lastError = 'no key'; return null; }
@@ -188,7 +201,7 @@ export async function matchReel(caption: string, urls?: string | string[], onlyV
       return { ...base, ai: true, skillIntro: true, skills, similar: !same.length && !!skills.length, reason: names.length ? '읽은 이름: ' + names.join(', ') : '이름이 안 나온 릴스' };
     }
     if (!base.ai || output === 'none' || !shows) return { ...base, reason: '결과물이 나오지 않는 릴스' };
-    const p = await gemini([{ text: PICK(c, output, shows) }]);
+    const p = await askText(PICK(c, output, shows));
     if (!p) return null;
     const id = typeof p.id === 'string' && ids.has(p.id) ? p.id : null;
     return {
@@ -213,22 +226,25 @@ export async function matchReel(caption: string, urls?: string | string[], onlyV
   const file = got[0];
   if (file) {
     const video = file.mime.startsWith('video');
-    const listen = async () => { const part = await toPart(file); return { part, read: part && video ? await readNames(part as object) : null }; };
-    const [c1, { part, read }] = await Promise.all([claudeSee(file, got.slice(1), caption), listen()]);
-    by = c1?.by || '';
-    const seen = c1?.seen || (part ? await gemini([part, { text: SEE(caption, true) }]) : null);
+    const c1 = await claudeSee(file, got.slice(1), caption);
+    by = c1.by;
+    // 제미나이는 Claude 가 실패했거나, 스킬 소개 영상인데 화면에서 이름을 못 읽어 소리를 들어야 할 때만
+    const silent = video && !!c1.seen?.skill_intro && !(Array.isArray(c1.seen.skill_names) && c1.seen.skill_names.length);
+    const part = !c1.seen || silent ? await toPart(file) : null;
+    const read = part && video ? await readNames(part as object) : null;
+    const seen = c1.seen || (part ? await gemini([part, { text: SEE(caption, true) }]) : null);
     // 전체 분석이 실패해도 이름을 읽었으면 그걸로 찾음
     const m = await decide(seen || (read?.names.length ? { ai: true, skill_intro: true, skill_names: [], summary: caption.slice(0, 200) } : null), 'video', read);
     if (m) return m;
   }
   videoErr = list.length ? lastError || '영상 분석 실패' : '영상 주소 없음';
   if (caption.trim().length < 10) { lastError ||= 'no caption'; return null; }
-  return decide(await gemini([{ text: SEE(caption, false) }]), 'caption');
+  return decide(await askText(SEE(caption, false)), 'caption');
 }
 
 export const SIMILAR = '같은 스킬은 아직 딸깍에 없어서 비슷한 걸 골랐어요.';
 const PAGE_ONLY = '인스타가 영상 대신 페이지 주소만 줌';
-export const NEED_VIDEO = '인스타가 영상을 주지 않는 릴스예요. 스킬 이름이 나온 화면을 캡처하거나 녹화해서 보내주시면 찾아드려요.';
+export const NEED_VIDEO = '인스타가 영상을 주지 않는 릴스예요. 스킬 이름이 나온 화면을 캡처해서 보내주시면 찾아드려요.';
 export const FIRST_ONLY = '여러 장짜리 게시글은 첫 장만 보여요. 게시글 링크를 복사해서 보내주시면 끝까지 읽고 찾아드려요.';
 // 캡션만 보고 확실한 것을 못 찾은 경우
 const blind = (m: Match) => !m.off && m.via === 'caption' && !!m.err && !m.skills?.length && !(m.id && m.confidence >= 0.85);
