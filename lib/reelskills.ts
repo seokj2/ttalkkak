@@ -7,7 +7,7 @@ const core = (s: string) => n(s).replace(/(claude|agent)?(skills?|스킬|plugins
 // 이름만으로는 어느 스킬인지 알 수 없는 말
 const VAGUE = new Set(['claude', 'claudecode', 'claudedesign', 'codex', 'chatgpt', 'gpt', 'gemini', 'cursor', 'github', 'ai', 'mcp', 'skill', 'skills', '스킬', 'design', 'designer', '디자인', 'web', 'website', 'webdesign', 'webdesigner', '웹사이트', 'agent', 'agents', 'frontend', 'code', 'tools', 'prompt', 'anthropic', 'openai', 'google', 'vercel', 'microsoft']);
 // 스킬이 아니라 연결해서 쓰는 도구
-const TOOL = /^(figma|피그마|playwright|플레이라이트|notion|노션|canva|캔바|slack|슬랙|gmail|github|supabase|higgsfield|힉스필드|asana|granola)$/;
+const TOOL = /^(figma|피그마|playwright|플레이라이트|notion|노션|canva|캔바|slack|슬랙|gmail|github|supabase|higgsfield|힉스필드|asana|granola|huggingface|허깅페이스|perplexity|퍼플렉시티|raycast|chatgpt)$/;
 
 export type Hit = { id: string; r: string; ko: string };
 

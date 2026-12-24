@@ -203,12 +203,23 @@ async function handle(m: Msg) {
     const own = (msg.attachments || []).filter((a) => a === reel || (reel.type === 'image' && a.type === 'image')).map((a) => a.payload?.url).filter((u): u is string => !!u);
     const isReel = reel.type === 'ig_reel' || reel.type === 'reel';
     let urls = own;
-    if (isReel) { const s = await shareUrls(msg.mid); note = s.note + ' / 받은 주소: ' + (own[0] ? new URL(own[0]).hostname : '없음'); urls = [...own.filter((u) => !isPage(u)), ...s.urls, ...own.filter(isPage)]; }
+    if (isReel) { const s = await shareUrls(msg.mid); note = s.note + ' / 받은 주소: ' + (!own[0] ? '없음' : isPage(own[0]) ? '인스타 페이지' : '파일'); urls = [...own.filter((u) => !isPage(u)), ...s.urls, ...own.filter(isPage)]; }
     result = await Promise.race([matchReel(caption, urls, isReel), new Promise<null>((r) => setTimeout(() => r(null), 200e3))]);
   }
   if (fresh && !result) console.error('ig analyze failed', reelId, lastError, 'url:', !!reel.payload?.url, 'caption:', caption.length);
   if (sb) {
     if (fresh && result && reelId && (result.via === 'video' || !reel.payload?.url)) await sb.from('ig_reels').upsert({ reel_id: reelId, caption: caption.slice(0, 2000), result });
+  }
+  // 운영자가 영상을 못 받은 릴스를 공유한 뒤 바로 녹화·캡처를 보내면, 그 결과를 릴스에 저장해 다음부터 공유만 해도 답함
+  if (sb && fresh && !reelId && NO_LIMIT.includes(from) && result?.via === 'video' && !result.similar && (result.skills?.length || result.id)) {
+    const { data: last } = await sb.from('ig_dm_log').select('reel_id,created_at').eq('sender', from).order('id', { ascending: false }).limit(1).maybeSingle();
+    if (last?.reel_id && Date.now() - new Date(last.created_at).getTime() < 9e5) {
+      const { data: had } = await sb.from('ig_reels').select('result').eq('reel_id', last.reel_id).maybeSingle();
+      if ((had?.result as Match | undefined)?.v !== VERSION) {
+        const { error } = await sb.from('ig_reels').upsert({ reel_id: last.reel_id, caption: '', result });
+        note = error ? '릴스에 저장 실패: ' + error.message.slice(0, 60) : '바로 앞에 공유한 릴스에 저장함';
+      }
+    }
   }
   let img: string | undefined;
   const post = result?.id && result.ai ? await officialPost(result.id, me) : null;

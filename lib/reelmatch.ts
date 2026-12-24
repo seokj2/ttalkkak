@@ -84,7 +84,7 @@ const SEE = (caption: string, withVideo: boolean) => `인스타 릴스나 게시
 - 캡션의 홍보 문구("댓글 남기면 DM", 해시태그, 계정 홍보)는 근거로 쓰지 마.
 - 모든 문장 값은 한국어로 써.
 - "skill_intro": Claude 스킬, Claude Code·Codex 같은 AI 에이전트용 스킬·플러그인·MCP·깃허브 도구를 소개하거나 추천하는 릴스면 true.
-- "skill_names": 릴스에 나온 스킬·도구·깃허브 저장소 이름을 화면·자막·음성·캡션에서 하나도 빠뜨리지 말고 적어. 잠깐 지나가는 화면 글자도 봐. 말로만 나온 이름은 원래 영어 이름으로 적어 (예: 테이스트 → Taste, 임페커블 → Impeccable). 없으면 빈 배열.
+- "skill_names": 릴스에 나온 스킬·도구·깃허브 저장소 이름을 화면·자막·음성·캡션에서 하나도 빠뜨리지 말고 적어. 잠깐 지나가는 화면 글자도 봐. 말로만 나온 이름은 원래 영어 이름으로 적어 (예: 테이스트 → Taste, 임페커블 → Impeccable). 없으면 빈 배열. 예시 화면의 앱 목록이나 아이콘에 스쳐 나온 이름은 빼고, 소개하거나 쓰라고 한 것만 적어.
 - "script": 영상에서 말한 내용을 처음부터 끝까지 그대로 받아 적어. 말이 없으면 빈 문자열.
 - "output"은 영상 화면에 AI로 만든 구체적인 결과물이 실제로 보일 때만 그 종류를 적어. 사람이 말로 팁·비교·후기·노하우를 설명하는 영상이면, AI 얘기를 하더라도 "none".
 
@@ -111,7 +111,7 @@ JSON 하나만: {"id": "고른 id 또는 null", "confidence": 0~1, "reason": "�
 const NAMES = `이 영상의 화면 글자, 자막, 음성에 나오는 도구·스킬·플러그인·앱·깃허브 저장소 이름을 처음부터 끝까지 전부 적어.
 - 1초만 지나가는 글자, 화면에 크게 뜨는 영어 단어, 여러 개를 나열한 목록도 하나씩 적어.
 - 한국어로 말한 이름은 원래 영어 이름으로 적어 (예: 테이스트 → Taste).
-- 영상에 없는 이름은 적지 마.
+- 영상에 없는 이름은 적지 마. 예시 화면의 앱 목록이나 아이콘에 스쳐 나온 이름도 빼고, 소개하거나 쓰라고 한 것만 적어.
 JSON 하나만: {"names": ["이름", ...], "script": "말한 내용을 처음부터 끝까지 그대로"}`;
 
 async function readNames(part: object): Promise<{ names: string[]; script: string } | null> {
@@ -225,7 +225,7 @@ export async function matchReel(caption: string, urls?: string | string[], onlyV
 
 export const SIMILAR = '같은 스킬은 아직 딸깍에 없어서 비슷한 걸 골랐어요.';
 const PAGE_ONLY = '인스타가 영상 대신 페이지 주소만 줌';
-export const NEED_VIDEO = '이 릴스는 인스타에서 영상을 받을 수 없어요. 릴스를 화면 녹화하거나 스킬 이름이 나온 화면을 캡처해서 여기로 보내주시면 바로 찾아드려요.';
+export const NEED_VIDEO = '인스타가 영상을 주지 않는 릴스예요. 스킬 이름이 나온 화면을 캡처하거나 녹화해서 보내주시면 찾아드려요.';
 // 캡션만 보고 확실한 것을 못 찾은 경우
 const blind = (m: Match) => m.via === 'caption' && !!m.err && !m.skills?.length && !(m.id && m.confidence >= 0.85);
 export const UNREAD = '릴스에서 스킬 이름을 못 읽어서 비슷한 걸 골랐어요.';
