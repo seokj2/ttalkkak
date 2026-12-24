@@ -16,6 +16,6 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as { act?: string; name?: string; r?: string };
   if (b.act === 'run') return NextResponse.json({ ok: true, ...(await runWant()) });
   if (b.act !== 'pick' && b.act !== 'skip' && b.act !== 'retry') return NextResponse.json({ ok: false }, { status: 400 });
-  const error = await editWant(String(b.name || ''), b.act, String(b.r || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''));
+  const error = await editWant(String(b.name || ''), b.act, String(b.r || '').trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '').split(/[?#]/)[0].split('/').slice(0, 2).join('/').replace(/\.git$/, ''));
   return NextResponse.json({ ok: !error, error });
 }

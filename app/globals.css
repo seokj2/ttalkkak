@@ -1055,6 +1055,14 @@ html{scrollbar-gutter:stable}
 .adms .grid details li{overflow-wrap:anywhere}
 .adms .grid details a{color:var(--ink);text-decoration:underline}
 .adms .acts{margin-top:auto}
+.adms .wg{margin-top:28px}
+.adms .wg>h3,.adms .wg>summary{font-size:16px;font-weight:700;margin:0 0 10px}
+.adms .wg>summary{cursor:pointer}
+.adms .wg h3 b,.adms .wg>summary b{margin-left:6px;color:var(--mute)}
+.adms .wh{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:10px}
+.adms .wh h3{margin:0}
+.adms .wh a{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;background:#c6f432;color:#16181d;font-size:14px;font-weight:700}
+.adms .grid details .acts{margin-top:8px}
 .adms .acts input{flex:1 1 140px;min-width:0;min-height:34px;padding:0 10px;border:1px solid #d9dce1;background:var(--bg);color:var(--ink);font-size:13px}
 .adms .acts button{min-height:34px;padding:0 12px;font-size:13px}
 .adms .pg{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin:24px 0 8px}

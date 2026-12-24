@@ -72,7 +72,7 @@ export function matchSkills(names: string[], skills: Skill[], max = 10): Hit[] {
     if (c.length < 3 || VAGUE.has(c) || VAGUE.has(a) || (TOOL.test(c) && !/skill|스킬/i.test(name))) continue;
     let best: { k: Skill; v: number } | null = null;
     for (const k of skills) {
-      const [owner, repo] = k.r.split('/').map(n), raw = k.r.split('/')[1] || '', rc = core(raw), who = owner.replace(/(ai|labs?|hq|dev|official|app)$/, ''), sk = k.sk.map((x) => core(x[0]));
+      const [owner, repo] = k.r.split('/').map(n), raw = k.r.split('/')[1] || '', rc = core(raw), who = owner.replace(/(ai|labs?|hq|dev|official|app)$/, ''), sk = [...k.sk.map((x) => x[0]), ...(k.alias || [])].map(core);
       const v =
         a === owner + repo || a === n(k.r) ? 6
         : c === rc || a === repo ? 5

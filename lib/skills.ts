@@ -66,10 +66,21 @@ async function hiddenRepos(): Promise<Set<string>> {
 // DB로 들어온 스킬 중 한국어 전용
 const KR_REPOS = new Set(['epoko77-ai/im-not-ai']);
 
+/** 관리자가 '없는 스킬' 화면에서 골라 준 이름 (저장소 소문자 → 이름들) */
+async function aliases(): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const { data } = (await admin()?.from('site_settings').select('value').like('key', 'want:%').eq('value->>picked', 'true').limit(1000)) || {};
+  for (const x of data || []) {
+    const w = x.value as { name?: string; r?: string; skip?: boolean } | null;
+    if (w?.name && w.r && !w.skip) out.set(w.r.toLowerCase(), [...(out.get(w.r.toLowerCase()) || []), w.name]);
+  }
+  return out;
+}
+
 /** 사이트에 보이는 스킬 전체 */
 export const allSkills = cache(async (): Promise<Skill[]> => {
   // 검토 대기 중인 것은 읽지 않음 (수백 개라 화면이 느려짐)
-  const [db, hidden] = await Promise.all([liveSkills(), hiddenRepos()]);
+  const [db, hidden, alias] = await Promise.all([liveSkills(), hiddenRepos(), aliases()]);
   const byRepo = new Map(db.map((d) => [d.r.toLowerCase(), d]));
   const base = SKILLS.filter((s) => !hidden.has(s.r.toLowerCase())).map((s) => {
     const d = byRepo.get(s.r.toLowerCase());
@@ -77,7 +88,7 @@ export const allSkills = cache(async (): Promise<Skill[]> => {
   });
   const known = new Set(SKILLS.map((s) => s.r.toLowerCase()));
   const extra = db.filter((d) => !known.has(d.r.toLowerCase())).map(strip);
-  return [...base, ...extra].map((s) => (s.kr || !KR_REPOS.has(s.r.toLowerCase()) ? s : { ...s, kr: true }));
+  return [...base, ...extra].map((s) => (s.kr || !KR_REPOS.has(s.r.toLowerCase()) ? s : { ...s, kr: true })).map((s) => { const a = alias.get(s.r.toLowerCase()); return a ? { ...s, alias: a } : s; });
 });
 
 function strip(d: SkillRow): Skill {

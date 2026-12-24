@@ -40,6 +40,7 @@ export type Recipe = {
 };
 
 export type Skill = {
+  alias?: string[]; // 릴스에서 이 이름으로 부름 (관리자가 고른 것)
   id: string;
   r: string;
   ko: string;
