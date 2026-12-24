@@ -17,7 +17,7 @@ type Tab = 'ready' | 'look' | 'again' | 'live';
 
 const CATS = SKILL_CATS.filter((c) => c !== '전체');
 const PER = 24;
-const TOPIC = /trad(e|er|ing)|주식|매매|captcha|bypass|crack|red ?team|offensive|exploit|bug ?hunt|ctf|scrap|공격|해킹|사주|명반|자미두수|연애/i;
+const TOPIC = /trad(e|er|ing)|주식|매매|captcha|bypass|crack|(^|[^a-z])red[-_ ]?team|offensive|exploit|bug[-_ ]?hunt|ctf|scrap|공격|해킹|사주|명반|자미두수|연애/i;
 const VERDICT: Record<string, string> = { ok: '문제없음', caution: '주의', danger: '위험', unknown: '확인 못 함' };
 
 // 바로 공개하지 못하는 이유. 하나도 없어야 '공개 가능'
