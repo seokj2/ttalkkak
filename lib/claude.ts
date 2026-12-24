@@ -11,7 +11,7 @@ export async function claude(prompt: string, opts: { model?: string; max?: numbe
       model: opts.model || CLAUDE_MODEL, max_tokens: opts.max || 4000,
       ...(opts.system ? { system: opts.system } : {}),
       ...(opts.search ? { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: opts.search }] } : {}),
-      messages: [{ role: 'user', content: opts.images?.length ? [...opts.images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text: prompt }] : prompt }],
+      messages: [{ role: 'user', content: opts.images?.length ? [...opts.images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: data.startsWith('iVBOR') ? 'image/png' : data.startsWith('UklGR') ? 'image/webp' : 'image/jpeg', data } })), { type: 'text', text: prompt }] : prompt }],
     }),
     cache: 'no-store',
   });
