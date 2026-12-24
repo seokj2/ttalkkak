@@ -9,6 +9,15 @@ const VAGUE = new Set(['claude', 'claudecode', 'claudedesign', 'codex', 'chatgpt
 // 스킬이 아니라 연결해서 쓰는 도구
 const TOOL = /^(figma|피그마|playwright|플레이라이트|notion|노션|canva|캔바|slack|슬랙|gmail|github|supabase|higgsfield|힉스필드|asana|granola|huggingface|허깅페이스|perplexity|퍼플렉시티|raycast|chatgpt)$/;
 
+// 목록에는 모음 이름만 있는데 릴스에서는 속에 든 스킬 이름으로 부르는 것
+const INSIDE: Record<string, string[]> = {
+  'anthropics/skills': ['frontend-design', 'canvas-design', 'skill-creator', 'algorithmic-art', 'theme-factory', 'webapp-testing', 'mcp-builder', 'brand-guidelines', 'web-artifacts-builder', 'slack-gif-creator', 'doc-coauthoring', 'internal-comms'],
+};
+const inside = (name: string) => {
+  const a = core(name).replace(/^(anthropics?|앤트로픽|앤스로픽|claude|클로드)/, '');
+  return Object.keys(INSIDE).find((r) => INSIDE[r].some((x) => n(x) === a));
+};
+
 export type Hit = { id: string; r: string; ko: string };
 
 /** 릴스에서 읽었지만 딸깍에 없는 스킬 이름. 앱·AI 이름처럼 스킬이 아닌 것은 뺌 */
@@ -23,6 +32,8 @@ export function matchSkills(names: string[], skills: Skill[], max = 5): Hit[] {
   const out: Hit[] = [];
   for (const name of names) {
     const a = n(name), c = core(name);
+    const home = skills.find((k) => k.r.toLowerCase() === inside(name));
+    if (home) { if (!out.some((h) => h.id === home.id)) out.push({ id: home.id, r: home.r, ko: home.ko }); continue; }
     if (c.length < 3 || VAGUE.has(c) || VAGUE.has(a) || (TOOL.test(c) && !/skill|스킬/i.test(name))) continue;
     let best: { k: Skill; v: number } | null = null;
     for (const k of skills) {
