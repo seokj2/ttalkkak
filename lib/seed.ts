@@ -114,7 +114,7 @@ export function guessCat(p: string) {
   if (/보고서|회의|기획서|제안서|이메일|메일|엑셀|발표|PPT|업무|계약|견적|이력서|자소서|공문|품의|고객/i.test(p)) return '업무';
   return '글';
 }
-export const KR = '한국 맞춤';
+export const KR = 'K-맞춤';
 export const inCat = (s: Skill, c: string) => c === '전체' || (c === KR ? !!s.kr : s.cat === c);
 export const SKILL_CATS = ['전체', '영상·이미지', '디자인', '마케팅·SNS', '글쓰기·문서', '공부·연구', '일·창업·취업', '개발', '스킬 모음집'];
 export const AI_NAMES: Record<string, string> = { gpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', higgsfield: 'Higgsfield' };
