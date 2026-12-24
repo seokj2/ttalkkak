@@ -5,7 +5,7 @@ import { after, NextResponse } from 'next/server';
 import { admin, candidates, deepReel, FIRST_ONLY, lastError, matchReel, metaHost, missingText, NEED_VIDEO, refresh, replyCard, replyText, SIMILAR, similarText, traceText, UNREAD, VERSION, type Match } from '@/lib/reelmatch';
 import { SITE } from '@/lib/site';
 import { send } from '@/lib/igsend';
-import { canQueue, enqueue, QUEUED } from '@/lib/reelqueue';
+import { answer, canQueue, enqueue, igLink, QUEUED } from '@/lib/reelqueue';
 import { getRecipe } from '@/lib/db';
 import { fillMissing } from '@/lib/outcomes';
 
@@ -98,7 +98,7 @@ async function postback(from: string, payload: string, me?: string) {
 
 // 봇이 보내는 문장 앞부분. 에코 중 이걸로 시작하지 않는 글은 운영자가 직접 쓴 것
 const HINT = '인스타에서 AI 릴스를 이 DM으로 공유해 주시면, 딸깍에서 비슷한 ㄸㄲ을 찾아 링크로 보내드려요.';
-const BOT = [HINT, '보고 따라 하고 싶은', '오늘은 여기까지', '오늘 요청이 많아서', '설명 위주 릴스라', '릴스에 나온 스킬', SIMILAR, UNREAD, NEED_VIDEO, FIRST_ONLY, QUEUED, '영상을 읽고 있어요', '이 릴스는 읽지', '아직 딸깍에 없는 것', '[분석 기록]', '이거랑 비슷한', '아직 딱 맞는', 'AI로 만든 릴스를', '지금은 분석이', 'https://'].map((t) => t.slice(0, 8));
+const BOT = [HINT, '보고 따라 하고 싶은', '오늘은 여기까지', '오늘 요청이 많아서', '설명 위주 릴스라', '릴스에 나온 스킬', SIMILAR, UNREAD, NEED_VIDEO, FIRST_ONLY, QUEUED, '영상을 읽고 있어요', '이 릴스는 읽지', '내용을 읽지 못했어요', '아직 딸깍에 없는 것', '[분석 기록]', '이거랑 비슷한', '아직 딱 맞는', 'AI로 만든 릴스를', '지금은 분석이', 'https://'].map((t) => t.slice(0, 8));
 const HUMAN_HOLD = 12 * 36e5; // 운영자가 직접 답하면 12시간 동안 봇 글 답장 멈춤
 
 async function recent(sb: ReturnType<typeof admin>, who: string, mark: string, ms: number) {
@@ -133,6 +133,28 @@ async function shareUrls(mid?: string): Promise<{ urls: string[]; note: string }
 // 영상까지 보고 나온 결과만 저장본으로 인정함. 캡션만 본 실패는 다시 분석
 const done = (r?: Match | null) => !!r && r.v === VERSION && r.via === 'video';
 
+// 하루 한도를 넘었으면 안내 문장, 아니면 ''
+async function overLimit(sb: NonNullable<ReturnType<typeof admin>>, from: string) {
+  const day = new Date(Date.now() - 864e5).toISOString();
+  const [{ count: mine }, { count: all }] = await Promise.all([
+    sb.from('ig_dm_log').select('*', { count: 'exact', head: true }).eq('sender', from).eq('analyzed', true).gte('created_at', day),
+    sb.from('ig_dm_log').select('*', { count: 'exact', head: true }).eq('analyzed', true).gte('created_at', day),
+  ]);
+  if ((mine ?? 0) >= PER_USER_DAY && !NO_LIMIT.includes(from)) return '오늘은 여기까지 찾아드릴 수 있어요. 내일 다시 보내주세요.';
+  return (all ?? 0) >= ALL_DAY ? '오늘 요청이 많아서 잠깐 쉬어요. 내일 다시 보내주세요.' : '';
+}
+
+// 게시글·릴스 링크: 이미 읽은 것이면 바로 답하고, 아니면 뮤즈가 모든 장을 읽도록 대기 목록에 넣음
+async function byLink(sb: NonNullable<ReturnType<typeof admin>>, from: string, me: string | undefined, l: { id: string; url: string }, caption = '') {
+  const { data } = await sb.from('ig_reels').select('result').eq('reel_id', l.id).maybeSingle();
+  if (data?.result && done(data.result as Match)) return void (await answer(from, me, await refresh(data.result as Match)));
+  const over = await overLimit(sb, from);
+  if (over) return void (await send(from, over, me));
+  const ok = (await canQueue(sb, NO_LIMIT.includes(from))) && (await enqueue(sb, { reelId: l.id, url: l.url, caption, from, me }));
+  await send(from, ok ? QUEUED : NEED_VIDEO, me);
+  await sb.from('ig_dm_log').insert({ sender: from, reel_id: l.id, analyzed: ok, send_error: ok ? 'queued' : 'queue full' });
+}
+
 async function handle(m: Msg) {
   const from = m.sender?.id;
   const me = m.recipient?.id;
@@ -157,6 +179,8 @@ async function handle(m: Msg) {
     if (!msg.text) return;
     const sb0 = admin();
     if (await recent(sb0, from, 'human', HUMAN_HOLD)) return;
+    const l = igLink(msg.text);
+    if (sb0 && l) return byLink(sb0, from, me, l);
     if (await recent(sb0, from, 'hint', 864e5)) return;
     await send(from, HINT, me);
     await sb0?.from('ig_dm_log').insert({ sender: from, analyzed: false, send_error: 'hint' });
@@ -165,7 +189,6 @@ async function handle(m: Msg) {
   const sb = admin();
   const reelId = String(reel.payload?.reel_video_id || reel.payload?.id || '');
   const caption = reel.payload?.title || '';
-  const day = new Date(Date.now() - 864e5).toISOString();
 
   // 같은 릴스는 저장된 결과 재사용
   let result: Match | null = null;
@@ -174,12 +197,8 @@ async function handle(m: Msg) {
     if (data?.result && done(data.result as Match)) result = await refresh(data.result as Match); // 옛 방식 결과는 다시 분석
   }
   if (!result && sb) {
-    const [{ count: mine }, { count: all }] = await Promise.all([
-      sb.from('ig_dm_log').select('*', { count: 'exact', head: true }).eq('sender', from).eq('analyzed', true).gte('created_at', day),
-      sb.from('ig_dm_log').select('*', { count: 'exact', head: true }).eq('analyzed', true).gte('created_at', day),
-    ]);
-    if ((mine ?? 0) >= PER_USER_DAY && !NO_LIMIT.includes(from)) return send(from, '오늘은 여기까지 찾아드릴 수 있어요. 내일 다시 보내주세요.', me);
-    if ((all ?? 0) >= ALL_DAY) return send(from, '오늘 요청이 많아서 잠깐 쉬어요. 내일 다시 보내주세요.', me);
+    const over = await overLimit(sb, from);
+    if (over) return void (await send(from, over, me));
   }
   const fresh = !result;
   let note = '';
@@ -223,6 +242,8 @@ async function handle(m: Msg) {
   const isPost = ['share', 'ig_post', 'post'].includes(String(reel.type));
   const sure = !!result && ((!!result.skillIntro && !!result.skills?.length && !result.similar) || (!!result.id && result.confidence >= 0.75) || !!result.off);
   const ask = isPost && !sure;
+  const link = ask ? igLink(reel.payload?.url) : null;
+  if (sb && link) return byLink(sb, from, me, link, caption);
   const card = ask ? null : replyCard(result, img);
   // 인스타가 영상을 안 준 릴스는 뮤즈가 읽도록 대기 목록에 넣음
   const page = (reel.payload?.url && isPage(reel.payload.url) && reel.payload.url) || '';

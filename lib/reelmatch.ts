@@ -228,7 +228,7 @@ export async function matchReel(caption: string, urls?: string | string[], onlyV
 export const SIMILAR = '같은 스킬은 아직 딸깍에 없어서 비슷한 걸 골랐어요.';
 const PAGE_ONLY = '인스타가 영상 대신 페이지 주소만 줌';
 export const NEED_VIDEO = '인스타가 영상을 주지 않는 릴스예요. 스킬 이름이 나온 화면을 캡처하거나 녹화해서 보내주시면 찾아드려요.';
-export const FIRST_ONLY = '여러 장짜리 게시글은 첫 장만 볼 수 있어요. 스킬 이름이나 결과물이 나온 장을 캡처해서 보내주시면 찾아드려요.';
+export const FIRST_ONLY = '여러 장짜리 게시글은 첫 장만 보여요. 게시글 링크를 복사해서 보내주시면 끝까지 읽고 찾아드려요.';
 // 캡션만 보고 확실한 것을 못 찾은 경우
 const blind = (m: Match) => !m.off && m.via === 'caption' && !!m.err && !m.skills?.length && !(m.id && m.confidence >= 0.85);
 /** 딸깍에 없는 이름을 알려주는 글. 비슷한 것을 고른 답장에는 이미 없다고 적혀 있어 안 보냄 */

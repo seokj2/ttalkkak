@@ -10,16 +10,22 @@ import { send } from './igsend';
 type Wait = { from: string; me?: string; at: string };
 type Pending = { pending: true; url: string; wait: Wait[]; at: string; tries: number; taken?: string };
 
-export const QUEUED = '영상을 읽고 있어요. 몇 분 걸려요. 다 되면 여기로 보내드릴게요. 급하시면 스킬 이름이 나온 화면을 캡처해서 보내주세요.';
-const FAILED = '이 릴스는 읽지 못했어요. 스킬 이름이 나온 화면을 캡처해서 보내주시면 찾아드려요.';
+export const QUEUED = '내용을 읽고 있어요. 몇 분 걸려요. 다 되면 여기로 보내드릴게요. 급하시면 스킬 이름이 나온 화면을 캡처해서 보내주세요.';
+const FAILED = '내용을 읽지 못했어요. 스킬 이름이 나온 화면을 캡처해서 보내주시면 찾아드려요.';
 const LEASE = 6 * 6e4; // 뮤즈의 한 번 실행이 최대 5분이라, 가져간 릴스는 6분 동안 다시 내주지 않음 (1분마다 확인하면 읽는 중인 것을 또 가져가므로)
 const DAY = 20; // 하루에 새로 넣는 릴스 수. 뮤즈로 많이 긁어 오지 않게 작게 둠
 const WINDOW = 23 * 36e5; // 인스타는 마지막 메시지 뒤 24시간까지만 답장할 수 있음
 const NO_LIMIT = (process.env.IG_NO_LIMIT_SENDERS || '1679362250550695').split(',').map((x) => x.trim());
 
-/** 시험하는 동안은 운영자가 보낸 릴스만. IG_MUSE_OPEN=1 이면 모두 */
+/** 인스타 게시글·릴스 링크. 회원이 적은 주소는 그대로 쓰지 않고 코드만 뽑아 다시 만듦 */
+export function igLink(t?: string): { id: string; url: string } | null {
+  const x = (t || '').match(/https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:[\w.]{1,30}\/)?(p|reels?|tv)\/([\w-]{5,40})(?![\w-])/i);
+  return x ? { id: 'link:' + x[2], url: `https://www.instagram.com/${x[1].toLowerCase() === 'p' ? 'p' : 'reel'}/${x[2]}/` } : null;
+}
+
+/** 모두에게 열려 있음. IG_MUSE_OPEN=0 이면 운영자가 보낸 것만 */
 export async function canQueue(sb: SupabaseClient, operator: boolean): Promise<boolean> {
-  if (!operator && process.env.IG_MUSE_OPEN !== '1') return false;
+  if (!operator && process.env.IG_MUSE_OPEN === '0') return false;
   const { count } = await sb.from('ig_reels').select('*', { count: 'exact', head: true }).or('result->>pending.eq.true,result->>by.eq.뮤즈').gte('created_at', new Date(Date.now() - 864e5).toISOString());
   return (count ?? 0) < DAY;
 }
@@ -49,6 +55,17 @@ export async function nextReels(sb: SupabaseClient) {
   return out;
 }
 
+/** 읽은 결과(또는 못 읽었다는 말)를 한 사람에게 보냄. 보냈으면 true */
+export async function answer(from: string, me: string | undefined, m: Match | null): Promise<boolean> {
+  const card = m ? replyCard(m) : null, text = m ? replyText(m) : FAILED, no = await missingText(m);
+  if (card && m?.similar) await send(from, similarText(m), me);
+  let err = card ? await send(from, card, me) : 'no card';
+  if (err) err = await send(from, text === NEED_VIDEO ? FAILED : text, me);
+  if (no) await send(from, no, me);
+  if (m && NO_LIMIT.includes(from)) await send(from, traceText(m), me);
+  return !err;
+}
+
 export async function submitReel(sb: SupabaseClient, reelId: string, names: string[], script: string, failed: boolean, shows = '') {
   const { data } = await sb.from('ig_reels').select('caption,result').eq('reel_id', reelId).maybeSingle();
   const p = data?.result as Pending | undefined;
@@ -70,16 +87,9 @@ export async function submitReel(sb: SupabaseClient, reelId: string, names: stri
   const { data: took } = await (m ? sb.from('ig_reels').update({ result: m }) : sb.from('ig_reels').delete()).eq('reel_id', reelId).eq('result->>pending', 'true').select('reel_id');
   if (!took?.length) return { error: '이미 처리한 릴스예요.' };
   let sent = 0;
-  const no = await missingText(m);
   for (const w of p.wait) {
     if (Date.now() - new Date(w.at).getTime() > WINDOW) continue;
-    const card = m ? replyCard(m) : null, text = m ? replyText(m) : FAILED;
-    if (card && m?.similar) await send(w.from, similarText(m), w.me);
-    let err = card ? await send(w.from, card, w.me) : 'no card';
-    if (err) err = await send(w.from, text === NEED_VIDEO ? FAILED : text, w.me);
-    if (!err) sent++;
-    if (no) await send(w.from, no, w.me);
-    if (m && NO_LIMIT.includes(w.from)) await send(w.from, traceText(m), w.me);
+    if (await answer(w.from, w.me, m)) sent++;
   }
   return { ok: true, found: m?.skills?.map((k) => k.r) || [], sent };
 }
