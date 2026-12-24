@@ -1,5 +1,5 @@
 // ㄸㄲ마다 "이걸 쓰면 결과물이 뭐가 나오는지"를 미리 만들어 저장. 릴스 매칭은 이걸 기준으로 비교함.
-import { OFFICIAL } from './seed';
+import { OFFICIAL, recipeCat } from './seed';
 import { SITE } from './site';
 import type { Media } from './seed';
 import { okMedia } from './db';
@@ -15,7 +15,7 @@ async function all(): Promise<R[]> {
   const sb = admin();
   if (sb) {
     const { data } = await sb.from('recipes').select('id,title,category,prompt,medias').is('hold', null).order('created_at', { ascending: false }).limit(300);
-    for (const r of (data as R[] | null) || []) out.push({ ...r, medias: Array.isArray(r.medias) ? r.medias : [] });
+    for (const r of (data as R[] | null) || []) out.push({ ...r, category: recipeCat(r.category, r.prompt), medias: Array.isArray(r.medias) ? r.medias : [] });
   }
   return out;
 }

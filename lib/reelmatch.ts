@@ -1,5 +1,5 @@
 // 릴스(캡션·영상)를 보고 딸깍 안에서 제일 비슷한 ㄸㄲ을 고름. Gemini 사용.
-import { OFFICIAL } from './seed';
+import { OFFICIAL, recipeCat } from './seed';
 import { allSkills } from './skills';
 import { SITE } from './site';
 import { claude } from './claude';
@@ -71,7 +71,7 @@ export async function candidates(): Promise<Cand[]> {
   const sb = admin();
   if (sb) {
     const { data } = await sb.from('recipes').select('id,title,category,prompt').is('hold', null).order('created_at', { ascending: false }).limit(300);
-    for (const r of (data as Cand[] | null) || []) out.push(r);
+    for (const r of (data as Cand[] | null) || []) out.push({ ...r, category: recipeCat(r.category, r.prompt) });
     const { data: oc } = await sb.from('ttkk_outcomes').select('id,outcome');
     const map = Object.fromEntries(((oc as { id: string; outcome: string }[] | null) || []).map((x) => [x.id, x.outcome]));
     for (const r of out) r.outcome = map[r.id];

@@ -69,7 +69,29 @@ type SeedRecipe = {
   steps?: Step[]; sopen?: number; sgpt?: number; p2?: string; in?: string; orig?: number; go?: string;
 };
 
-export const SKILLS: Skill[] = seed.skills as unknown as Skill[];
+// 프롬프트와 스킬순위가 같이 쓰는 분류
+export const RECIPE_CATS = ['사진', '영상', '디자인', '글·문서', '마케팅·SNS', '공부', '업무', '개발·자동화'];
+export const SKILL_POST = '스킬 검증';
+export const SKILL_PACK = '스킬 모음집';
+// DB에는 예전 이름이 남아 있어 읽을 때 바꿈
+const OLD_CAT: Record<string, string> = { 글: '글·문서', 자동화: '개발·자동화', '글쓰기·문서': '글·문서', '공부·연구': '공부', '일·창업·취업': '업무', 개발: '개발·자동화' };
+export function recipeCat(c: string, prompt = '') {
+  if (c === '글·업무') return guessCat(prompt) === '업무' ? '업무' : '글·문서';
+  return OLD_CAT[c] || c;
+}
+/** 예전 '영상·이미지'는 결과물 종류로 나누고, 종류가 없거나 다르면 이름과 검색어로 */
+export function skillCat(s: { cat: string; out?: string; ko?: string; kw?: string }) {
+  if (s.cat === '영상·이미지') {
+    if (s.out === '이미지') return '사진';
+    if (s.out === '영상') return '영상';
+    const pick = (t = '') => (/영상|비디오|애니메이션|모션|쇼츠|릴스|자막|움직이/.test(t) ? '영상' : /사진|이미지|그림|일러스트|썸네일/.test(t) ? '사진' : '');
+    return pick(s.ko) || pick(s.kw) || '영상';
+  }
+  const c = OLD_CAT[s.cat] || s.cat;
+  return RECIPE_CATS.includes(c) ? c : SKILL_PACK;
+}
+
+export const SKILLS: Skill[] = (seed.skills as unknown as Skill[]).map((s) => ({ ...s, cat: skillCat(s) }));
 const ALL_SEED = SKILLS;
 export const TOOLS: Tool[] = seed.tools as Tool[];
 export const CREATORS: Creator[] = seed.creators as Creator[];
@@ -77,7 +99,7 @@ export const CREATORS: Creator[] = seed.creators as Creator[];
 export const OFFICIAL: Recipe[] = (seed.recipes as unknown as SeedRecipe[]).map((r, i) => ({
   id: r.id,
   title: r.t,
-  category: r.c,
+  category: recipeCat(r.c, r.p || ''),
   kind: 'recipe',
   author: r.author,
   medias: r.medias || [],
@@ -102,21 +124,22 @@ export const OFFICIAL: Recipe[] = (seed.recipes as unknown as SeedRecipe[]).map(
   go: r.go,
 }));
 
-export const RECIPE_CATS = ['사진', '영상', '글', '업무', '자동화'];
-export const SKILL_POST = '스킬 검증';
 export const CATS = ['전체', ...RECIPE_CATS, SKILL_POST];
 
 // 올릴 때 분류를 안 골랐으면 프롬프트 내용으로 정함
 export function guessCat(p: string) {
   if (/영상|동영상|릴스|쇼츠|video/i.test(p)) return '영상';
   if (/사진|이미지|그림|photo|image/i.test(p)) return '사진';
-  if (/자동|설치|연결|MCP|Claude Code|클로드 코드|노션|Notion|터미널|매일|스케줄|크롤링|봇/i.test(p)) return '자동화';
+  if (/자동|설치|연결|MCP|Claude Code|클로드 코드|노션|Notion|터미널|매일|스케줄|크롤링|봇/i.test(p)) return '개발·자동화';
   if (/보고서|회의|기획서|제안서|이메일|메일|엑셀|발표|PPT|업무|계약|견적|이력서|자소서|공문|품의|고객/i.test(p)) return '업무';
-  return '글';
+  if (/인스타|블로그|마케팅|광고|홍보|카피라이팅|상세페이지|SNS/i.test(p)) return '마케팅·SNS';
+  if (/디자인|홈페이지|웹사이트|웹페이지|랜딩|로고|UI\b/i.test(p)) return '디자인';
+  if (/공부|시험|논문|과제|강의|암기|퀴즈/i.test(p)) return '공부';
+  return '글·문서';
 }
 export const KR = 'K-맞춤';
 export const inCat = (s: Skill, c: string) => c === '전체' || (c === KR ? !!s.kr : s.cat === c);
-export const SKILL_CATS = ['전체', '영상·이미지', '디자인', '마케팅·SNS', '글쓰기·문서', '공부·연구', '일·창업·취업', '개발', '스킬 모음집'];
+export const SKILL_CATS = ['전체', ...RECIPE_CATS, SKILL_PACK];
 export const AI_NAMES: Record<string, string> = { gpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', higgsfield: 'Higgsfield' };
 
 // 주소에 프롬프트를 담을 수 있는 길이 한도. 넘으면 빈 창을 열고 복사한 걸 붙여넣게 함
@@ -171,7 +194,7 @@ export const fmtStars = (n: number) => (n >= 1000 ? (n / 1000).toFixed(1) + 'k' 
 // 한국어 키워드로 스킬 찾기 (무료, Claude 안 씀)
 export function findSkills(q: string, stars: Record<string, number>, SKILLS: Skill[] = ALL_SEED) {
   const raw = q.trim().replace(/\s/g, '');
-  const cat = SKILL_CATS.find((c) => c !== '전체' && (raw === c.replace(/\s/g, '') || c.split('·').includes(raw)));
+  const cat = /^(이미지|그림)$/.test(raw) ? '사진' : SKILL_CATS.find((c) => c !== '전체' && (raw === c.replace(/\s/g, '') || c.split('·').includes(raw)));
   const st = (r: Skill) => stars[r.r] ?? r.st;
   if (/^한국(맞춤|스킬|용)?$/.test(raw)) return SKILLS.filter((s) => s.kr).sort((a, b) => st(b) - st(a)).slice(0, 3);
   if (cat) return SKILLS.filter((s) => s.cat === cat).sort((a, b) => st(b) - st(a)).slice(0, 3);

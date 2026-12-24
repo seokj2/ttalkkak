@@ -24,7 +24,7 @@ export default function Rank({ skills: SKILLS = SEED, stars, growth, updated, fu
           <button aria-pressed={tab === 'h'} onClick={() => setTab('h')}>급상승</button>
         </div>
         <div className="rcats">
-          {[SKILL_CATS[0], KR, ...SKILL_CATS.slice(1)].map((c) => <button key={c} className={c === cat ? 'on' : ''} onClick={() => { setCat(c); setN(50); }}>{c}</button>)}
+          {[SKILL_CATS[0], KR, ...SKILL_CATS.slice(1)].filter((c) => SKILLS.some((s) => inCat(s, c))).map((c) => <button key={c} className={c === cat ? 'on' : ''} onClick={() => { setCat(c); setN(50); }}>{c}</button>)}
         </div>
         {tab === 'h' && !hasGrowth ? (
           <p className="empty">별 수 기록이 이틀 쌓이면 급상승 순위가 떠요.</p>

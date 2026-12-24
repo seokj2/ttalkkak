@@ -23,6 +23,8 @@ export default function Feed({ list, names, skills: SKILLS = SEED_SKILLS, stats,
   const q = (useSearchParams().get('q') || '').trim().toLowerCase();
   const shown = list.filter((x) => (cat === '전체' || x.category === cat) &&
     (!q || (x.title + x.category + x.prompt + (names[x.author] || '')).toLowerCase().includes(q)));
+  // 글이 하나도 없는 분류는 숨김
+  const cats = CATS.filter((c) => c === '전체' || list.some((x) => x.category === c) || (c === SKILL_POST && SKILLS.some((k) => checks[k.r.toLowerCase()])));
   const by = { hot: st.ddk, vote: st.votes, review: st.reviews, new: null }[sort];
   if (by) shown.sort((a, b) => (by[b.id] || 0) - (by[a.id] || 0)); // 같은 숫자면 최신순 그대로
   const skills = q ? [...new Map([...SKILLS.filter((k) => (k.ko + ' ' + k.r).toLowerCase().includes(q)), ...findSkills(q, {}, SKILLS)].map((k) => [k.id, k])).values()].slice(0, 4) : [];
@@ -35,7 +37,7 @@ export default function Feed({ list, names, skills: SKILLS = SEED_SKILLS, stats,
     <section id="recipes">
       <div>
         <div className="cats">
-          {CATS.map((c) => <button key={c} aria-pressed={c === cat} onClick={() => setCat(c)}>{c}</button>)}
+          {cats.map((c) => <button key={c} aria-pressed={c === cat} onClick={() => setCat(c)}>{c}</button>)}
         </div>
         {cat !== SKILL_POST && <div className="sorts">
           {SORTS.map((o) => <button key={o.k} aria-pressed={o.k === sort} onClick={() => setSort(o.k)}>{o.t}</button>)}

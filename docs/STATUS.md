@@ -9,11 +9,6 @@
 - 없음
 
 ## 결정 기다리는 것 (준석)
-- **프롬프트 ㄸㄲ과 스킬순위 분류 통일.** 준석님이 통일하자고 먼저 말씀함. 제안한 안 (아직 답 없음):
-  - 둘 다 같은 이름·순서: 사진 / 영상 / 디자인 / 글·문서 / 마케팅·SNS / 공부 / 업무 / 개발·자동화
-  - 스킬순위에만 K-맞춤, 스킬 모음집을 더 둠. 프롬프트 쪽에만 스킬 검증을 더 둠. 글이 하나도 없는 분류는 숨김
-  - 지금 것과 연결: 글→글·문서, 자동화→개발·자동화, 영상·이미지→`out` 값으로 사진/영상 나눔, 일·창업·취업→업무, 공부·연구→공부
-  - 고칠 곳: `lib/seed.ts`(RECIPE_CATS, SKILL_CATS, guessCat, inCat, findSkills), `lib/db.ts`, `lib/collect.ts`, `lib/likes.ts`, `app/api/mcp/route.ts`(CATS), `app/upload/page.tsx`, `components/Feed.tsx`·`Rank.tsx`·`AdminSkills.tsx`, `scripts/collect/run.mjs`·`scripts/check/run.mjs`. DB는 그대로 두고 읽을 때 바꾸면 SQL이 필요 없음
 - 라이선스가 없는 스킬의 지침 원문을 MCP·바로 써보기에서 계속 보여줄지, 깃허브 링크만 줄지
 - 공개 중인데 Claude 검사가 빠진 25개를 검사할지 (`skill-check` 작업, 승인과 비용 필요)
 
@@ -27,6 +22,9 @@
 6. "내 목소리로 릴스 나레이션 넣기" 글 만들기 (방법 비교 필요)
 
 ## 최근에 끝낸 것 (2026-12-25)
+- 프롬프트와 스킬순위 분류 통일 (준석님 승인). 사진 / 영상 / 디자인 / 글·문서 / 마케팅·SNS / 공부 / 업무 / 개발·자동화. 정하는 곳은 `lib/seed.ts` `RECIPE_CATS` 한 곳 (`scripts/check`, `scripts/collect` 의 `CATS` 는 따로 맞춰야 함)
+  - DB에는 예전 이름이 남아 있고 읽을 때 바꿈 (`recipeCat`, `skillCat`). SQL 필요 없음
+  - 글이 하나도 없는 분류는 숨김. 가입할 때 고른 관심사도 예전 이름에서 이어짐 (`lib/likes.ts`)
 - 공개 보류 기준 '공격·우회용' 다듬기 (`scripts/publish/run.mjs` `attackWord`). 'on crack'(속어)과 게임 캐릭터의 공격 동작은 빼고, 전에 못 잡던 red-team, bug-hunter 같은 붙임표 이름은 잡음. 지어낸 예시로만 시험했고, 보류 중인 스킬에 실제로 돌려 보지는 않음. 공개 중인 960개의 저장소 이름과 한글 이름에는 걸리는 것 없음(설명글은 확인 못 함)
 - 보류 스킬 310개 공개, DB에서 공개 중 875개 (`skill-publish` 를 `open` 으로 실행, 준석님 승인). 남은 74개는 검사 전 52, 확인 못 함 14, 공격·우회용 11 등
 - 스킬 페이지: 위험 표시가 있으면 "주의할 점을 확인했어요"를 눌러야 설치 명령이 보임. "이 스킬을 쓰면" 문구 뺌

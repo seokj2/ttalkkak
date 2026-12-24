@@ -1,6 +1,6 @@
 // 스킬 목록 = 처음 넣은 목록(seed) + DB(자동 수집·관리자 수정). DB 쪽이 같은 저장소면 덮어씀
 import { cache } from 'react';
-import { SKILLS, type Skill } from './seed';
+import { SKILLS, skillCat, type Skill } from './seed';
 import { admin } from './sbadmin';
 
 export type SkillRow = Skill & { status: 'live' | 'pending' | 'rejected'; source?: string; checks?: Record<string, unknown>; created_at?: string };
@@ -14,7 +14,7 @@ export const fromRow = (r: Record<string, unknown>): SkillRow => ({
   need: (r.need as string) || undefined,
   st: Number(r.st) || 0,
   sk: Array.isArray(r.sk) ? (r.sk as [string, string][]) : [],
-  cat: String(r.cat || '스킬 모음집'),
+  cat: skillCat({ cat: String(r.cat || ''), out: String((r.checks as { out?: string } | null)?.out || ''), ko: String(r.ko || ''), kw: String(r.kw || '') }),
   kw: String(r.kw || ''),
   status: (r.status as SkillRow['status']) || 'pending',
   source: (r.source as string) || undefined,

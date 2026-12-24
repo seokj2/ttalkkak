@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { isAdmin } from '@/lib/isadmin';
 import { admin } from '@/lib/sbadmin';
 import { dbSkills } from '@/lib/skills';
-import { SKILLS, SKILL_CATS } from '@/lib/seed';
+import { SKILLS, skillCat } from '@/lib/seed';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   const row = b.row;
   if (!row?.r || !row.id) return NextResponse.json({ ok: false }, { status: 400 });
   const sb = admin()!;
-  const cat = SKILL_CATS.includes(String(row.cat)) && row.cat !== '전체' ? String(row.cat) : '스킬 모음집';
+  const cat = skillCat({ cat: String(row.cat || ''), ko: String(row.ko || ''), kw: String(row.kw || '') });
   const status = ['live', 'pending', 'rejected'].includes(String(b.status)) ? b.status : 'live';
   const { error } = await sb.from('skills_extra').upsert({
     id: String(row.id), r: String(row.r), ko: String(row.ko || '').slice(0, 60), about: String(row.about || '').slice(0, 400),

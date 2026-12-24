@@ -232,7 +232,8 @@ async function real() {
 const TOPICS = ['claude-skills', 'agent-skills', 'claude-code-skills', 'claude-skill', 'agent-skill', 'skill-md', 'anthropic-skills', 'codex-skills', 'claude-code-plugin', 'claude-code-plugins'];
 const MIN_STARS = Number(process.env.MIN_STARS) || 300;
 const REPO_USD = 2; // 저장소 하나가 이보다 비싸면 건너뜀 (스킬 수천 개를 복사해 모은 곳)
-const CATS = ['영상·이미지', '디자인', '마케팅·SNS', '글쓰기·문서', '공부·연구', '일·창업·취업', '개발', '스킬 모음집'];
+// lib/seed.ts 의 RECIPE_CATS + 스킬 모음집과 같게
+const CATS = ['사진', '영상', '디자인', '글·문서', '마케팅·SNS', '공부', '업무', '개발·자동화', '스킬 모음집'];
 const OUTS = ['화면', '이미지', '영상', '글', '대화', '자동화'];
 const SCRIPT = /\.(sh|bash|zsh|ps1|bat|cmd|py|js|mjs|cjs|ts|rb|pl)$/i;
 // lib/skillmeta.ts 의 규칙과 같게 유지
@@ -278,7 +279,7 @@ ${readme}
 ${mark}>>
 
 JSON 하나만 답해:
-{"skill_repo": true 또는 false (이 저장소의 목적이 스킬을 나눠주는 것이면 true. 다른 프로그램의 저장소에 개발용 스킬이 조금 섞여 있을 뿐이면 false), "ko": "무엇을 하는 스킬인지 25자 안쪽 한 줄", "about": "초보자용 소개 두 문장", "use": ["이럴 때 써요 3개, 각 20자 안쪽"], "need": "쓰려면 필요한 것 한 줄", "cat": "${CATS.join(', ')} 중 하나", "kw": "검색용 한국어 키워드 6~10개를 띄어쓰기로", "sk": [["스킬 이름", "그 스킬이 하는 일 한국어 한 줄"], ...최대 12개], "beginner": 0~1 (개발자가 아니어도 쓸모 있는 정도), "out": "${OUTS.join(', ')} 중 결과물에 가장 가까운 하나"}` }] };
+{"skill_repo": true 또는 false (이 저장소의 목적이 스킬을 나눠주는 것이면 true. 다른 프로그램의 저장소에 개발용 스킬이 조금 섞여 있을 뿐이면 false), "ko": "무엇을 하는 스킬인지 25자 안쪽 한 줄", "about": "초보자용 소개 두 문장", "use": ["이럴 때 써요 3개, 각 20자 안쪽"], "need": "쓰려면 필요한 것 한 줄", "cat": "${CATS.join(', ')} 중 하나 (이미지·그림 만들기는 사진)", "kw": "검색용 한국어 키워드 6~10개를 띄어쓰기로", "sk": [["스킬 이름", "그 스킬이 하는 일 한국어 한 줄"], ...최대 12개], "beginner": 0~1 (개발자가 아니어도 쓸모 있는 정도), "out": "${OUTS.join(', ')} 중 결과물에 가장 가까운 하나"}` }] };
 }
 function answer(g) {
   if (g?.type !== 'succeeded') return null;
