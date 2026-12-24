@@ -13,7 +13,8 @@ export default function Rank({ skills: SKILLS = SEED, stars, growth, updated, fu
   const val = (r: (typeof SKILLS)[number]) => (tab === 'st' ? stars[r.r] ?? r.st : growth[r.r] ?? -1);
   const list = SKILLS.filter((r) => inCat(r, cat)).sort((a, b) => val(b) - val(a));
   const shown = full ? list.slice(0, n) : list.slice(0, 10);
-  const day = updated ? new Date(updated) : null;
+  // 서버와 브라우저가 같은 날짜를 그리게 한국 시간(UTC+9)으로 고정
+  const day = updated ? new Date(Date.parse(updated) + 9 * 3600_000) : null;
   return (
     <section className={'mod' + (full ? '' : ' side-rank')} id="rank">
       <div className="t"><h2>스킬 순위</h2><span>GitHub 별 기준</span></div>
@@ -40,7 +41,7 @@ export default function Rank({ skills: SKILLS = SEED, stars, growth, updated, fu
         )}
         {full && list.length > n && <button type="button" className="btn" onClick={() => setN(n + 50)} style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>더 보기</button>}
         {!full && list.length > 10 && <Link className="btn" href="/skills" style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>{list.length}개 전체 보기</Link>}
-        {day && <p className="note">{day.getMonth() + 1}월 {day.getDate()}일 기준</p>}
+        {day && <p className="note">{day.getUTCMonth() + 1}월 {day.getUTCDate()}일 기준</p>}
       </div>
     </section>
   );
