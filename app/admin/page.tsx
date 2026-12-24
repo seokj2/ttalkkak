@@ -7,6 +7,7 @@ import AdminVerify from '@/components/AdminVerify';
 import AdminEvals from '@/components/AdminEvals';
 import AdminHold from '@/components/AdminHold';
 import AdminWork from '@/components/AdminWork';
+import AdminWant from '@/components/AdminWant';
 
 type Row = { id: number; at: string; who: string; kind: 'reel' | 'text' | 'hint' | 'human'; result: string; summary: string; reason: string; err: string };
 
@@ -20,7 +21,7 @@ export default function Page() {
 function Admin() {
   const me = useMe();
   const sp = useSearchParams();
-  const [tab, setTab] = useState<'dm' | 'skill' | 'verify' | 'hold' | 'eval' | 'work'>((['skill', 'verify', 'hold', 'eval', 'work'].includes(sp.get('tab') || '') ? sp.get('tab') : 'dm') as 'dm' | 'skill' | 'verify' | 'hold' | 'eval' | 'work');
+  const [tab, setTab] = useState<'dm' | 'want' | 'skill' | 'verify' | 'hold' | 'eval' | 'work'>((['want', 'skill', 'verify', 'hold', 'eval', 'work'].includes(sp.get('tab') || '') ? sp.get('tab') : 'dm') as 'dm' | 'want' | 'skill' | 'verify' | 'hold' | 'eval' | 'work');
   const [rows, setRows] = useState<Row[] | null>(null);
   const [all, setAll] = useState(false);
   const load = () => {
@@ -37,12 +38,13 @@ function Admin() {
       <div className="admtabs" role="tablist">
         <button role="tab" aria-selected={tab === 'dm'} onClick={() => setTab('dm')}>인스타 DM</button>
         <button role="tab" aria-selected={tab === 'verify'} onClick={() => setTab('verify')}>릴스 검증</button>
+        <button role="tab" aria-selected={tab === 'want'} onClick={() => setTab('want')}>없는 스킬</button>
         <button role="tab" aria-selected={tab === 'skill'} onClick={() => setTab('skill')}>스킬</button>
         <button role="tab" aria-selected={tab === 'hold'} onClick={() => setTab('hold')}>검토 대기</button>
         <button role="tab" aria-selected={tab === 'eval'} onClick={() => setTab('eval')}>스킬 검증</button>
         <button role="tab" aria-selected={tab === 'work'} onClick={() => setTab('work')}>작업 기록</button>
       </div>
-      {tab === 'work' ? <AdminWork /> : tab === 'eval' ? <section className="mod"><div className="b"><AdminEvals /></div></section> : tab === 'hold' ? <section className="mod"><div className="b"><AdminHold /></div></section> : tab === 'verify' ? <AdminVerify /> : tab === 'skill' ? (
+      {tab === 'work' ? <AdminWork /> : tab === 'want' ? <section className="mod"><div className="b"><AdminWant /></div></section> : tab === 'eval' ? <section className="mod"><div className="b"><AdminEvals /></div></section> : tab === 'hold' ? <section className="mod"><div className="b"><AdminHold /></div></section> : tab === 'verify' ? <AdminVerify /> : tab === 'skill' ? (
         <section className="mod"><div className="b"><AdminSkills focus={sp.get('r') || undefined} /></div></section>
       ) : (
       <section className="mod">

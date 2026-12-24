@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { collect } from '@/lib/collect';
 import { isAdmin } from '@/lib/isadmin';
+import { runWant } from '@/lib/want';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -9,5 +10,7 @@ export const maxDuration = 300;
 export async function GET(req: Request) {
   const cron = !!process.env.CRON_SECRET && req.headers.get('authorization') === `Bearer ${process.env.CRON_SECRET}`;
   if (!cron && !(await isAdmin())) return NextResponse.json({ ok: false }, { status: 401 });
-  return NextResponse.json({ ok: true, ...(await collect(cron ? 25 : 6)) });
+  // 릴스에 나온 없는 스킬 먼저
+  const want = cron ? await runWant().catch((e) => ({ error: String(e).slice(0, 200) })) : undefined;
+  return NextResponse.json({ ok: true, want, ...(await collect(cron ? 25 : 6, cron ? 150_000 : 230_000)) });
 }

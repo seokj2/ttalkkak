@@ -37,6 +37,15 @@ const KO: Record<string, string> = {
 };
 export const enName = (s: string) => KO[n(s)] || KO[core(s)] || s;
 
+/** 이름과 저장소 이름이 같은 것인지 엄격하게 봄. 'Claude How-To Guide' 와 claude-howto 는 같다고 봄 */
+const bare = (s: string) => core(s).replace(/(guide|가이드)$/, '') || core(s);
+export const sameRepo = (name: string, repo: string) => {
+  if (/^[\w.-]+\/[\w.-]+$/.test(name.trim())) return name.trim().toLowerCase() === repo.toLowerCase();
+  const b = bare(enName(name));
+  return b.length >= 4 && !VAGUE.has(b) && b === bare(repo.split('/')[1] || '');
+};
+export const nameKey = (s: string) => n(enName(s)).slice(0, 60);
+
 export type Hit = { id: string; r: string; ko: string };
 
 /** 릴스에서 읽었지만 딸깍에 없는 스킬 이름. 앱·AI 이름처럼 스킬이 아닌 것은 뺌 */

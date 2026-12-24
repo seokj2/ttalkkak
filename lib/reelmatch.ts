@@ -295,7 +295,7 @@ export async function missingText(m: Match | null): Promise<string> {
 // 이름마다 스킬·플러그인인지, 따로 쓰는 앱·도구인지 나눔. 구분하지 못하면 null
 type Kinds = { skills: string[]; apps: { name: string; what: string }[] };
 const kinds = new Map<string, Kinds>();
-async function kindsOf(names: string[], script: string): Promise<Kinds | null> {
+export async function kindsOf(names: string[], script: string): Promise<Kinds | null> {
   const k = names.join('|') + '#' + script.slice(0, 200), old = kinds.get(k);
   if (old) return old;
   const j = await geminiJson(`인스타 릴스에 나온 이름들이야. 종류를 나눠.

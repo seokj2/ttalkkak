@@ -186,7 +186,7 @@ export async function collectRepos(list: Given[], force = true) {
 }
 
 /** 새 저장소를 최대 limit 개 처리. 처리 결과 요약을 돌려줌 */
-export async function collect(limit = 6) {
+export async function collect(limit = 6, ms = 230_000) {
   const sb = admin();
   if (!sb) return { error: 'no db' };
   const have = await haveRepos();
@@ -196,7 +196,7 @@ export async function collect(limit = 6) {
   const done: { r: string; status: string }[] = [];
   const start = Date.now();
   for (const repo of fresh.slice(0, limit)) {
-    if (Date.now() - start > 230_000) break; // 서버 시간 한도 전에 끊고 다음 호출로
+    if (Date.now() - start > ms) break; // 서버 시간 한도 전에 끊고 다음 호출로
     const { skills, readme, checks } = await inspect(repo);
     const id = repoId(repo.full_name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!checks.skillMd) {

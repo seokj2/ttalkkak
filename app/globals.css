@@ -1055,6 +1055,7 @@ html{scrollbar-gutter:stable}
 .adms .grid details li{overflow-wrap:anywhere}
 .adms .grid details a{color:var(--ink);text-decoration:underline}
 .adms .acts{margin-top:auto}
+.adms .acts input{flex:1 1 140px;min-width:0;min-height:34px;padding:0 10px;border:1px solid #d9dce1;background:var(--bg);color:var(--ink);font-size:13px}
 .adms .acts button{min-height:34px;padding:0 12px;font-size:13px}
 .adms .pg{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin:24px 0 8px}
 .adms .pg button{min-width:38px;min-height:38px;padding:0 8px;border:0;background:var(--bar2);font-size:14px}

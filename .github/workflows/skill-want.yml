@@ -1,0 +1,57 @@
+# 릴스에 나왔는데 딸깍에 없는 스킬을 매일 검사. 검사할 것이 있을 때만 keys 승인을 요청하고, 끝나면 사이트가 모두 통과한 것만 공개
+name: skill-want
+on:
+  schedule:
+    - cron: '30 20 * * *' # 한국 시간 새벽 5시 반. 사이트가 4시에 저장소를 찾아 둔 뒤
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: skill-want
+jobs:
+  look: # 비밀 키 없이 검사할 것이 있는지만 봄
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      repos: ${{ steps.get.outputs.repos }}
+    steps:
+      - id: get
+        run: |
+          list=$(curl -fsS --retry 3 --max-time 60 https://ttalkkak.studio/api/skills/wanted | jq -r '.repos[]' | grep -E '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' | head -10 | paste -sd, - || true)
+          echo "repos=$list" >> "$GITHUB_OUTPUT"
+          echo "검사할 저장소: ${list:-없음}" >> "$GITHUB_STEP_SUMMARY"
+  check:
+    needs: look
+    if: ${{ needs.look.outputs.repos != '' }}
+    runs-on: ubuntu-latest
+    environment: keys # 비밀 키는 준석님 승인 뒤에만 쓸 수 있음
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 견본 채점
+        run: node scripts/check/run.mjs
+        env:
+          MODE: test
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: 설명 만들기와 보안 검사
+        run: node scripts/check/run.mjs
+        env:
+          MODE: cand
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SUPABASE_URL: https://mqwlbwnbyvitpyepbklt.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOS: ${{ needs.look.outputs.repos }}
+          LIMIT: '10'
+          MAX_USD: '3'
+  finish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl -sS --max-time 150 -X POST https://ttalkkak.studio/api/skills/wanted >> "$GITHUB_STEP_SUMMARY"
