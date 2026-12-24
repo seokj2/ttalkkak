@@ -28,10 +28,11 @@ export default function SkillCheck({ meta }: { meta: SkillMeta }) {
       <div className={'safe ' + (big ? 'bad' : look ? 'look' : 'ok')}>
         <p className="v">{title}</p>
         {look && !!why.length && list}
-        {!!will.length && <><h3>이 스킬을 쓰면</h3>
+        {!!will.length && (
         <ul className="will">
           {will.map(([t, d]) => <li key={t}><b>{t}</b><span>{d}</span></li>)}
-        </ul></>}
+        </ul>
+        )}
         {!look && !!why.length && <details><summary>알아두면 좋은 점 {why.length}가지</summary>{list}</details>}
       </div>
     </section>
