@@ -752,6 +752,9 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .dmlog .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .dmlog .two>div{background:var(--bar1);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}
 .dmlog .two b{display:block;font-size:12px;color:var(--mute);font-weight:600;margin-bottom:4px}
+.dmlog details{margin-top:8px;font-size:13px;color:var(--mute)}
+.dmlog summary{cursor:pointer}
+.dmlog details p{margin:6px 0 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.6}
 .dmlog .two p{margin:0;font-size:14px;line-height:1.6}
 @media (max-width:600px){.dmlog .two{grid-template-columns:minmax(0,1fr)}}
 

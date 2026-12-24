@@ -9,7 +9,7 @@ import AdminHold from '@/components/AdminHold';
 import AdminWork from '@/components/AdminWork';
 import AdminWant from '@/components/AdminWant';
 
-type Row = { id: number; at: string; who: string; kind: 'reel' | 'text' | 'hint' | 'human'; result: string; summary: string; reason: string; err: string };
+type Row = { id: number; at: string; who: string; kind: 'reel' | 'text' | 'hint' | 'human'; result: string; summary: string; reason: string; err: string; trace: string };
 
 const KIND = { reel: '릴스', text: '글', hint: '안내', human: '운영자 답장' };
 const when = (s: string) => { const d = new Date(s); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getMonth() + 1}.${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -63,6 +63,7 @@ function Admin() {
                       <div><b>판단 이유</b><p>{r.reason || '-'}</p></div>
                     </div>
                   )}
+                  {r.trace && <details><summary>분석 기록</summary><p>{r.trace}</p></details>}
                 </li>
               ))}
             </ul>

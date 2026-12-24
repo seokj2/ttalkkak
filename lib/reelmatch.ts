@@ -339,13 +339,15 @@ export async function refresh(m: Match): Promise<Match> {
 export const NOT_SKILL = '스킬이 아니라 앱이나 도구를 소개한 내용이에요. 딸깍에서는 스킬만 찾아드려요.';
 export const UNREAD = '릴스에서 스킬 이름을 못 읽어서 비슷한 걸 골랐어요.';
 export const similarText = (m: Match) => (m.names?.length && m.via === 'video' ? SIMILAR : UNREAD);
-/** 운영자에게만 보내는 분석 기록 */
-export const traceText = (m: Match | null) => `[분석 기록] ${!m ? '실패: ' + lastError : (m.via === 'video' ? '영상 봄' : '캡션만 봄 (' + (m.err || '?').slice(0, 80) + ')') + (m.by ? '\n' + m.by : '') + '\n읽은 이름: ' + (m.names?.join(', ') || '없음') + '\n대본: ' + (m.script || '없음').slice(0, 80)}`.slice(0, 330); // 인스타 글 한도 1000바이트
+/** 분석 기록. DM 으로 보내지 않고 ig_dm_log.send_error 뒤에 붙여 둠 (관리자 화면에서 봄) */
+export const TRACE = '\n[분석 기록] ';
+export const logText = (err: string | null | undefined, m: Match | null, note = '') => (err || '') + TRACE + traceText(m) + (note ? '\n' + note : '');
+const traceText = (m: Match | null) => `${!m ? '실패: ' + lastError : (m.via === 'video' ? '영상 봄' : '캡션만 봄 (' + (m.err || '?').slice(0, 80) + ')') + (m.by ? '\n' + m.by : '') + '\n읽은 이름: ' + (m.names?.join(', ') || '없음') + '\n대본: ' + (m.script || '없음').slice(0, 80) + (m.apps?.length ? '\n앱: ' + m.apps.map((x) => [x.name, x.what].filter(Boolean).join(', ')).join(' / ') : '')}`.slice(0, 600);
 
 export function replyText(m: Match | null): string {
   if (m ? blind(m) : lastError === PAGE_ONLY || lastError.startsWith('영상이 아닌')) return NEED_VIDEO;
   if (!m) return '지금은 분석이 잠깐 안 돼요. 조금 뒤에 다시 보내주세요.';
-  if (m.apps?.length) return NOT_SKILL + '\n' + m.apps.map((x) => (x.name || '이름은 안 나왔어요') + (x.what ? ': ' + x.what : '')).join('\n');
+  if (m.apps?.length) return NOT_SKILL;
   if (m.skillIntro)
     return m.skills?.length
       ? (m.similar ? similarText(m) : '릴스에 나온 스킬이에요') + '\n' + m.skills.slice(0, 7).map((k) => `${k.r}\n${SITE}/skills/${k.id}`).join('\n')
