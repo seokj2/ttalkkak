@@ -138,7 +138,12 @@ async function call(name: string, a: Args, c: Ctx) {
   }
   if (name === 'find_for_task') {
     const task = str(a.task, 200);
-    const names = (Array.isArray(a.names) ? a.names : []).map((x: unknown) => str(x, 60)).filter(Boolean).slice(0, 15);
+    let names = (Array.isArray(a.names) ? a.names : []).map((x: unknown) => str(x, 60)).filter(Boolean).slice(0, 15);
+    // 예전 형식으로 연결된 앱은 names 를 못 보내므로, 쉼표로 나열한 영어 이름이 둘 이상 맞으면 이름 찾기로 봄
+    if (!names.length) {
+      const parts = task.split(/[,\n·]|\s(?:및|그리고)\s/).map((x) => x.replace(/[가-힣]+.*$/, '').trim()).filter((x) => /[a-z]{3}/i.test(x)).slice(0, 15);
+      if (parts.length > 1) { const all = await allSkills(); if (parts.filter((x) => matchSkills([x], all).length).length > 1) names = parts; }
+    }
     if (names.length) {
       const all = await allSkills(), found: Record<string, string>[] = [], missing: string[] = [];
       for (const n of names) {
