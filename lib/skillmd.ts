@@ -27,8 +27,8 @@ export type SkillMd = { name: string; path: string; text: string }[];
 
 /** 저장소에 들어있는 스킬 이름들 (폴더 이름, 중복 제거) */
 export async function skillNames(repo: string): Promise<string[]> {
-  const paths = await tree(repo);
-  return [...new Set(paths.map((p) => dirName(p) || repo.split('/')[1]))].slice(0, 80);
+  const paths = await tree(repo), top = (p: string) => (p.startsWith('.') ? 1 : 0);
+  return [...new Set(paths.sort((a, b) => top(a) - top(b)).map((p) => dirName(p) || repo.split('/')[1]))].slice(0, 80);
 }
 
 // 심볼릭 링크면 파일 내용이 다른 경로 한 줄뿐이라, 그 경로를 따라가서 읽음
@@ -50,8 +50,11 @@ export async function getSkillMd(repo: string, skill: string): Promise<SkillMd> 
   const paths = await tree(repo);
   if (!paths.length) return [];
   const want = skill.toLowerCase();
-  const exact = paths.filter((p) => dirName(p).toLowerCase() === want).sort((a, b) => a.length - b.length);
-  const main = exact.find((p) => !p.startsWith('.')) || exact[0] || paths.find((p) => p.toLowerCase().includes(want)) || (paths.length === 1 ? paths[0] : '');
+  const nm = (p: string) => (dirName(p) || repo.split('/')[1]).toLowerCase(); // 맨 위에 있는 SKILL.md 는 저장소 이름으로
+  const best = (l: string[]) => l.sort((a, b) => Number(a.startsWith('.')) - Number(b.startsWith('.')) || a.length - b.length)[0];
+  const near = [...new Set(paths.map(nm))].filter((n) => n.length > 3 && (n.includes(want) || want.includes(n)));
+  // 이름이 같은 것 → 맨 위 SKILL.md → 비슷한 이름이 딱 하나일 때 → 하나뿐일 때. 엉뚱한 스킬을 고르지 않게 나머지는 비움
+  const main = best(paths.filter((p) => nm(p) === want)) || paths.find((p) => /^SKILL\.md$/i.test(p)) || (near.length === 1 ? best(paths.filter((p) => nm(p) === near[0])) : '') || (paths.length === 1 ? paths[0] : '');
   if (!main) return [];
   const out: SkillMd = [];
   const text = await rawFollow(repo, main);

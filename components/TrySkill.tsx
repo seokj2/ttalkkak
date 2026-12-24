@@ -1,18 +1,18 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { DEFAULT_TRY, tryPrompt, tryPromptWith, type Skill } from '@/lib/seed';
+import { CLAUDE_MAX, DEFAULT_TRY, GPT_MAX, tryPrompt, tryPromptFit, tryPromptWith, type Skill } from '@/lib/seed';
 import { AiButtons } from './RecipeParts';
 
-type F = { name: string; text: string };
+type F = { name: string; path?: string; text: string };
 
 export default function TrySkill({ r, initial }: { r: Skill; initial: string }) {
   const [t, setT] = useState(initial);
-  const [skill, setSkill] = useState(r.sk[0]?.[0] || '');
+  const [skill, setSkill] = useState(r.sk[0]?.[0] || r.r.split('/')[1]);
   const [files, setFiles] = useState<Record<string, F[]>>({});
   const [names, setNames] = useState<[string, string][]>(r.sk);
   useEffect(() => {
     if (!skill || files[skill]) return;
-    fetch(`/api/skill-md?id=${encodeURIComponent(r.id)}&skill=${encodeURIComponent(skill)}`)
+    fetch(`/api/skill-md?id=${encodeURIComponent(r.id)}&skill=${encodeURIComponent(skill)}`, { signal: AbortSignal.timeout(8000) })
       .then((x) => x.json()).then((j) => {
         setFiles((f) => ({ ...f, [skill]: j.files || [] }));
         // 목록에 적힌 이름이 저장소와 안 맞으면 저장소에 실제로 있는 스킬로 바꿔서 다시 가져옴
@@ -39,7 +39,7 @@ export default function TrySkill({ r, initial }: { r: Skill; initial: string }) 
         <label htmlFor="tryq">하고 싶은 일</label>
         <input id="tryq" value={t} maxLength={120} onChange={(e) => setT(e.target.value)} placeholder="비워두면 예시 하나를 직접 보여줘요" />
       </div>
-      <div style={{ marginTop: 10 }}><AiButtons p={p} ai={['claude', 'gpt']} rid={'skill-' + r.id} /></div>
+      <div style={{ marginTop: 10 }}><AiButtons p={p} wait={!got} {...(got?.length ? { gptP: tryPromptFit(r, skill, task, got, GPT_MAX), claudeP: tryPromptFit(r, skill, task, got, CLAUDE_MAX) } : {})} ai={['claude', 'gpt']} rid={'skill-' + r.id} /></div>
       <details className="pd"><summary>보내는 프롬프트 보기</summary><pre className="p">{p}</pre></details>
     </>
   );

@@ -121,12 +121,15 @@ export const AI_NAMES: Record<string, string> = { gpt: 'ChatGPT', claude: 'Claud
 
 // 주소에 프롬프트를 담을 수 있는 길이 한도. 넘으면 빈 창을 열고 복사한 걸 붙여넣게 함
 // claude.ai는 인코딩 63k까지 받고 79k부터 414 (2026-12 실측)
-export const CLAUDE_MAX = 60000;
-export const GPT_MAX = 7000;
-export const fitsUrl = (p: string, max = GPT_MAX) => encodeURIComponent(p).length <= max;
+// chatgpt.com은 3만까지 답변이 나오는 것 확인, 6만 4천부터 431 (2026-12 실측)
+export const CLAUDE_MAX = 58000;
+export const GPT_MAX = 30000;
+// 주소에 그대로 둬도 되는 글자는 풀어서 짧게. 반쪽 글자(잘린 이모지)는 오류가 나서 지움
+export const encUrl = (p: string) => encodeURIComponent(p.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')).replace(/%(2F|3A|2C|3F|40|24)/g, (m) => decodeURIComponent(m));
+export const fitsUrl = (p: string, max = GPT_MAX) => encUrl(p).length <= max;
 export const fitsClaude = (p: string) => fitsUrl(p, CLAUDE_MAX);
-export const claudeUrl = (p: string) => (fitsClaude(p) ? 'https://claude.ai/new?q=' + encodeURIComponent(p) : 'https://claude.ai/new');
-export const gptUrl = (p: string) => (fitsUrl(p) ? 'https://chatgpt.com/?q=' + encodeURIComponent(p) : 'https://chatgpt.com/');
+export const claudeUrl = (p: string) => (fitsClaude(p) ? 'https://claude.ai/new?q=' + encUrl(p) : 'https://claude.ai/new');
+export const gptUrl = (p: string) => (fitsUrl(p) ? 'https://chatgpt.com/?q=' + encUrl(p) : 'https://chatgpt.com/');
 
 export const tryPrompt = (r: Skill, t: string) => `GitHub에 있는 "${r.r}" 스킬을 이 대화에서 바로 써보고 싶어. 설치는 하지 말고, https://github.com/${r.r} 에서 SKILL.md 파일을 찾아 읽은 다음 그 지침대로 아래 일을 해줘.
 
@@ -142,6 +145,20 @@ export const tryPromptWith = (r: Skill, skill: string, t: string, files: { name:
 지침에 나오는 도구·파일·하위 에이전트를 여기서 쓸 수 없어도 그 얘기는 하지 말고 비슷하게 대신해. "이 스킬은 원래", "여기서는 ~할 수 없어서" 같은 말 없이 결과물부터 바로 보여줘. 지침의 섹션 번호나 규칙 이름 같은 내부 표현은 답에 쓰지 마.
 
 ${files.map((f) => `<SKILL.md name="${f.name}">\n${f.text}\n</SKILL.md>`).join('\n\n')}`;
+
+/** 주소에 담기게 줄인 써보기 프롬프트. 딸린 스킬부터 빼고, 그래도 길면 본문 뒤를 자르고 원문 주소를 붙임 */
+export function tryPromptFit(r: Skill, skill: string, t: string, files: { name: string; path?: string; text: string }[], max: number) {
+  const src = (f: { path?: string }) => `https://raw.githubusercontent.com/${r.r}/HEAD/${(f.path || 'SKILL.md').split('/').map(encodeURIComponent).join('/')}`;
+  const make = (n: number, len = Infinity) => {
+    const use = files.slice(0, n).map((f) => (f.text.length > len ? { ...f, text: `${f.text.slice(0, len)}\n\n…(뒷부분 생략. 꼭 필요하면 원문: ${src(f)})` } : f));
+    const rest = files.slice(n);
+    return tryPromptWith(r, skill, t, use) + (rest.length ? `\n\n같이 쓰는 지침 (꼭 필요할 때만 열어봐): ${rest.map(src).join(' ')}` : '');
+  };
+  for (let n = files.length; n > 0; n--) { const p = make(n); if (fitsUrl(p, max)) return p; }
+  let lo = 0, hi = files[0].text.length;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (fitsUrl(make(1, mid), max)) lo = mid; else hi = mid - 1; }
+  return make(1, lo);
+}
 
 export const DEFAULT_TRY = '이 스킬로 뭘 할 수 있는지, 예시 하나를 직접 만들어서 보여줘';
 

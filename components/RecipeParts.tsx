@@ -17,16 +17,16 @@ const copyText = async (t: string) => {
   } catch {}
 };
 
-export function AiButtons({ p, ai, rid, higgsRef, media }: { p: string; ai: string[]; rid: string; higgsRef?: string; media?: boolean }) {
+export function AiButtons({ p, gptP = p, claudeP = p, wait, ai, rid, higgsRef, media }: { p: string; gptP?: string; claudeP?: string; wait?: boolean; ai: string[]; rid: string; higgsRef?: string; media?: boolean }) {
   const [msg, setMsg] = useState('');
   const open = () => track(rid, 'open');
   const say = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
   return (
     <>
-      <div className="acts">
-        {ai.includes('gpt') && <a className="btn" href={gptUrl(p)} target="_blank" rel="noopener" onClick={() => { open(); if (!fitsUrl(p)) { copyText(p); say('프롬프트가 길어서 복사했어요. ChatGPT 입력창에 붙여넣으세요'); } }}>ChatGPT에서 열기</a>}
+      <div className="acts" aria-busy={wait || undefined} style={wait ? { opacity: .45, pointerEvents: 'none' } : undefined}>
+        {ai.includes('gpt') && <a className="btn" href={gptUrl(gptP)} target="_blank" rel="noopener" onClick={() => { open(); copyText(p); if (!fitsUrl(gptP)) say('프롬프트가 길어서 복사했어요. ChatGPT 입력창에 붙여넣으세요'); }}>ChatGPT에서 열기</a>}
         {ai.includes('claude') && (
-          <a className="btn" href={claudeUrl(p)} target="_blank" rel="noopener" onClick={() => { open(); copyText(p); if (!fitsClaude(p)) say('프롬프트가 길어서 복사했어요. Claude 입력창에 붙여넣으세요'); }}>Claude에서 열기</a>
+          <a className="btn" href={claudeUrl(claudeP)} target="_blank" rel="noopener" onClick={() => { open(); copyText(p); if (!fitsClaude(claudeP)) say('프롬프트가 길어서 복사했어요. Claude 입력창에 붙여넣으세요'); }}>Claude에서 열기</a>
         )}
         {ai.includes('gemini') && (
           <a className="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener" onClick={() => { open(); copyText(p); say('복사했어요. Gemini에 붙여넣으세요'); }}>복사하고 Gemini 열기</a>
