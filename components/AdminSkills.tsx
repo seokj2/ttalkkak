@@ -109,7 +109,7 @@ function Card({ it, tab, sel, onSel, reload }: { it: Item; tab: Tab; sel: boolea
       {row.ko && <p>{row.ko}</p>}
       <div className="tags">
         {row.cat && <span>{row.cat}</span>}
-        {ai && <span className={ai.verdict === 'ok' ? '' : 'no'}>Claude {VERDICT[ai.verdict] || ai.verdict}</span>}
+        {ai ? <span className={ai.verdict === 'ok' ? '' : 'no'}>Claude {VERDICT[ai.verdict] || ai.verdict}</span> : tab === 'live' && <span className="no">Claude 검사 안 함</span>}
         {why.filter((w) => !['주의', '위험', '확인 못 함', '외부 업체 실패'].includes(w)).map((w) => <span key={w} className="no">{w}</span>)}
       </div>
       {ext && <Vendors ext={ext} />}
@@ -218,7 +218,7 @@ export default function AdminSkills({ focus }: { focus?: string }) {
     const wait = all.filter((r) => r.status === 'pending').map((row) => ({ row, ai: row.checks?.ai, ext: row.checks?.ext, why: reasons(row) }));
     const mine = new Map(all.map((r) => [r.r.toLowerCase(), r]));
     const stars = (a: Item, b: Item) => b.row.st - a.row.st;
-    const pub = all.filter((r) => r.status === 'live').map((row) => { const m = by.get(row.r.toLowerCase()); return { row, ai: m?.ai, ext: m?.ext, why: [] }; });
+    const pub = all.filter((r) => r.status === 'live').map((row) => { const m = by.get(row.r.toLowerCase()); return { row, ai: m?.ai || row.checks?.ai, ext: m?.ext || row.checks?.ext, why: [] }; });
     const again = live.filter((x) => failed(x.ext) && !x.ext?.ack && mine.get(x.r.toLowerCase())?.status !== 'rejected')
       .map((x) => ({ row: mine.get(x.r.toLowerCase()) || ({ id: '', r: x.r, ko: '', cat: '', kw: '', st: 0, sk: [], status: 'live' } as Row), ai: x.ai, ext: x.ext, why: [] }));
     return { ready: wait.filter((x) => !x.why.length).sort(stars), look: wait.filter((x) => x.why.length).sort(stars), again: again.sort(stars), live: pub.sort(stars) } as Record<Tab, Item[]>;
