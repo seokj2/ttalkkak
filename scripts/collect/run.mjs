@@ -199,7 +199,14 @@ const rows = [];
 for (let o = 0; ; o += 1000) { const p = await rest(`skills_extra?select=r,status,checks&order=r&limit=1000&offset=${o}`); rows.push(...p); if (p.length < 1000) break; }
 const have = new Map(rows.map((x) => [x.r.toLowerCase(), x]));
 const found = new Map();
-for (const t of TOPICS) for (let pg = 1; pg <= 10; pg++) {
+// REPOS 를 주면 그 저장소만 (릴스에 나왔는데 딸깍에 없는 것 등). 별 개수는 안 봄
+const ONLY = (process.env.REPOS || '').split(/[\s,]+/).filter((x) => /^[\w.-]+\/[\w.-]+$/.test(x)).slice(0, 30);
+for (const r of ONLY) {
+  const it = await gh('repos/' + r), h = it && have.get(it.full_name.toLowerCase());
+  console.log(it ? `${it.full_name} ★${it.stargazers_count} ${h ? '이미 있음: ' + h.status : seedRepos.includes(it.full_name.toLowerCase()) ? '이미 공개 중' : '새로 처리'}` : r + ' 못 찾음');
+  if (it) found.set(it.full_name.toLowerCase(), it);
+}
+if (!ONLY.length) for (const t of TOPICS) for (let pg = 1; pg <= 10; pg++) {
   const j = await gh(`search/repositories?q=${encodeURIComponent(`topic:${t} stars:>=${MIN_STARS} archived:false fork:false`)}&sort=stars&per_page=100&page=${pg}`);
   for (const it of j?.items || []) found.set(it.full_name.toLowerCase(), it);
   await sleep(2200);

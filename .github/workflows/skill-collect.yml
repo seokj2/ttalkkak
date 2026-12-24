@@ -9,6 +9,9 @@ on:
       min_stars:
         description: '최소 별 개수'
         default: '300'
+      repos:
+        description: '이 저장소만 처리 (예: meta/astryx, 21st-dev/magic-mcp). 비우면 전체'
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -47,11 +50,12 @@ jobs:
           SEED: data/seed.json
           LIMIT: ${{ inputs.limit }}
           MIN_STARS: ${{ inputs.min_stars }}
+          REPOS: ${{ inputs.repos }}
           MINUTES: 325
         run: node scripts/collect/run.mjs
   second:
     needs: first
-    if: ${{ success() && inputs.limit == '0' }}
+    if: ${{ success() && inputs.limit == '0' && inputs.repos == '' }}
     runs-on: ubuntu-latest
     environment: keys # 비밀 키는 준석님 승인 뒤에만 쓸 수 있음
     timeout-minutes: 355

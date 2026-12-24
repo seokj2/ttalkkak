@@ -11,6 +11,14 @@ const TOOL = /^(figma|피그마|playwright|플레이라이트|notion|노션|canv
 
 export type Hit = { id: string; r: string; ko: string };
 
+/** 릴스에서 읽었지만 딸깍에 없는 스킬 이름. 앱·AI 이름처럼 스킬이 아닌 것은 뺌 */
+export function missingNames(names: string[], skills: Skill[]): string[] {
+  return names.filter((x) => {
+    const a = n(x), c = core(x);
+    return c.length >= 3 && !VAGUE.has(c) && !VAGUE.has(a) && !TOOL.test(c) && !matchSkills([x], skills).length;
+  });
+}
+
 export function matchSkills(names: string[], skills: Skill[], max = 5): Hit[] {
   const out: Hit[] = [];
   for (const name of names) {

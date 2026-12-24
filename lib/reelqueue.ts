@@ -2,16 +2,17 @@
 // 운영자의 메타 뮤즈가 딸깍 MCP(next_reels, submit_reel)로 가져가 읽고 결과를 넣으면, 기다리던 사람에게 DM으로 답함.
 // ig_reels.result 에 { pending: true, ... } 로 두었다가 결과가 오면 분석 결과로 바꿈
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { matchReel, NEED_VIDEO, replyCard, replyText, similarText, traceText, VERSION, type Match } from './reelmatch';
+import { matchReel, missingText, NEED_VIDEO, replyCard, replyText, similarText, traceText, VERSION, type Match } from './reelmatch';
 import { matchSkills } from './reelskills';
 import { allSkills } from './skills';
 import { send } from './igsend';
 
 type Wait = { from: string; me?: string; at: string };
-type Pending = { pending: true; url: string; wait: Wait[]; at: string; tries: number };
+type Pending = { pending: true; url: string; wait: Wait[]; at: string; tries: number; taken?: string };
 
 export const QUEUED = '영상을 읽고 있어요. 다 되면 여기로 보내드릴게요. 급하시면 스킬 이름이 나온 화면을 캡처해서 보내주세요.';
 const FAILED = '이 릴스는 읽지 못했어요. 스킬 이름이 나온 화면을 캡처해서 보내주시면 찾아드려요.';
+const LEASE = 10 * 6e4; // 가져간 릴스는 10분 동안 다시 내주지 않음 (1분마다 확인하면 읽는 중인 것을 또 가져가므로)
 const DAY = 20; // 하루에 새로 넣는 릴스 수. 뮤즈로 많이 긁어 오지 않게 작게 둠
 const WINDOW = 23 * 36e5; // 인스타는 마지막 메시지 뒤 24시간까지만 답장할 수 있음
 const NO_LIMIT = (process.env.IG_NO_LIMIT_SENDERS || '1679362250550695').split(',').map((x) => x.trim());
@@ -38,9 +39,12 @@ export async function nextReels(sb: SupabaseClient) {
   const { data } = await sb.from('ig_reels').select('reel_id,result').eq('result->>pending', 'true').order('created_at').limit(10);
   const out: { reel_id: string; url: string }[] = [];
   for (const x of (data || []) as { reel_id: string; result: Pending }[]) {
-    if (x.result.tries >= 5 || out.length >= 3) continue;
+    if (out.length >= 3) break;
+    if (x.result.taken && Date.now() - new Date(x.result.taken).getTime() < LEASE) continue;
+    // 여러 번 가져갔는데도 결과가 없으면 기다리는 사람에게 못 읽었다고 알리고 뺌
+    if (x.result.tries >= 4) { await submitReel(sb, x.reel_id, [], '', true); continue; }
     out.push({ reel_id: x.reel_id, url: x.result.url });
-    await sb.from('ig_reels').update({ result: { ...x.result, tries: x.result.tries + 1 } }).eq('reel_id', x.reel_id);
+    await sb.from('ig_reels').update({ result: { ...x.result, tries: x.result.tries + 1, taken: new Date().toISOString() } }).eq('reel_id', x.reel_id);
   }
   return out;
 }
@@ -65,6 +69,7 @@ export async function submitReel(sb: SupabaseClient, reelId: string, names: stri
   const { data: took } = await (m ? sb.from('ig_reels').update({ result: m }) : sb.from('ig_reels').delete()).eq('reel_id', reelId).eq('result->>pending', 'true').select('reel_id');
   if (!took?.length) return { error: '이미 처리한 릴스예요.' };
   let sent = 0;
+  const no = await missingText(m);
   for (const w of p.wait) {
     if (Date.now() - new Date(w.at).getTime() > WINDOW) continue;
     const card = m ? replyCard(m) : null, text = m ? replyText(m) : FAILED;
@@ -72,6 +77,7 @@ export async function submitReel(sb: SupabaseClient, reelId: string, names: stri
     let err = card ? await send(w.from, card, w.me) : 'no card';
     if (err) err = await send(w.from, text === NEED_VIDEO ? FAILED : text, w.me);
     if (!err) sent++;
+    if (no) await send(w.from, no, w.me);
     if (m && NO_LIMIT.includes(w.from)) await send(w.from, traceText(m), w.me);
   }
   return { ok: true, found: m?.skills?.map((k) => k.r) || [], sent };

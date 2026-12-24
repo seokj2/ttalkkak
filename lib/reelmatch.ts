@@ -4,7 +4,7 @@ import { allSkills } from './skills';
 import { SITE } from './site';
 import { claude } from './claude';
 import { sheets } from './frames';
-import { matchSkills } from './reelskills';
+import { matchSkills, missingNames } from './reelskills';
 import { searchSkills } from './skillsearch';
 
 export type Match = {
@@ -228,6 +228,18 @@ const PAGE_ONLY = '인스타가 영상 대신 페이지 주소만 줌';
 export const NEED_VIDEO = '인스타가 영상을 주지 않는 릴스예요. 스킬 이름이 나온 화면을 캡처하거나 녹화해서 보내주시면 찾아드려요.';
 // 캡션만 보고 확실한 것을 못 찾은 경우
 const blind = (m: Match) => m.via === 'caption' && !!m.err && !m.skills?.length && !(m.id && m.confidence >= 0.85);
+/** 딸깍에 없는 이름을 알려주는 글. 비슷한 것을 고른 답장에는 이미 없다고 적혀 있어 안 보냄 */
+export async function missingText(m: Match | null): Promise<string> {
+  if (!m?.skillIntro || !m.skills?.length || m.similar || !m.names?.length) return '';
+  const no = missingNames(m.names, await allSkills());
+  return no.length ? '아직 딸깍에 없는 것: ' + no.slice(0, 8).join(', ') : '';
+}
+/** 저장된 결과를 다시 쓸 때, 그 사이 딸깍에 새로 올라온 스킬까지 넣음 */
+export async function refresh(m: Match): Promise<Match> {
+  if (!m.skillIntro || !m.names?.length) return m;
+  const now = matchSkills(m.names, await allSkills());
+  return now.length ? { ...m, skills: now, similar: false } : m;
+}
 export const UNREAD = '릴스에서 스킬 이름을 못 읽어서 비슷한 걸 골랐어요.';
 export const similarText = (m: Match) => (m.names?.length && m.via === 'video' ? SIMILAR : UNREAD);
 /** 운영자에게만 보내는 분석 기록 */
