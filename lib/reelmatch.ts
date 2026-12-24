@@ -24,6 +24,7 @@ export type Match = {
   names?: string[]; // 릴스에서 읽은 스킬·도구 이름
   script?: string; // 말한 내용 그대로 (대본)
   by?: string; // 화면을 읽은 모델과 쓴 토큰
+  off?: boolean; // 캡션만 봐도 AI와 상관없는 게 분명한 릴스
   err?: string; // 영상을 못 읽었으면 그 이유
   v?: number; // 분석 방식 번호. 낮으면 다시 분석
 };
@@ -86,12 +87,13 @@ const SEE = (caption: string, withVideo: boolean) => `인스타 릴스나 게시
 - "skill_intro": Claude 스킬, Claude Code·Codex 같은 AI 에이전트용 스킬·플러그인·MCP·깃허브 도구를 소개하거나 추천하는 릴스면 true.
 - "skill_names": 릴스에 나온 스킬·도구·깃허브 저장소 이름을 화면·자막·음성·캡션에서 하나도 빠뜨리지 말고 적어. 잠깐 지나가는 화면 글자도 봐. 말로만 나온 이름은 원래 영어 이름으로 적어 (예: 테이스트 → Taste, 임페커블 → Impeccable). 없으면 빈 배열. 예시 화면의 앱 목록이나 아이콘에 스쳐 나온 이름은 빼고, 소개하거나 쓰라고 한 것만 적어.
 - "script": 영상에서 말한 내용을 처음부터 끝까지 그대로 받아 적어. 말이 없으면 빈 문자열.
+- "off_topic": 요리, 운동, 여행, 패션, 반려동물, 일상, 뉴스처럼 AI와 상관없는 릴스가 분명할 때만 true. 캡션이 짧거나, 무엇에 관한 것인지 애매하거나, AI·자동화·앱·웹사이트·디자인·개발·업무 얘기가 조금이라도 있으면 false.
 - "output"은 영상 화면에 AI로 만든 구체적인 결과물이 실제로 보일 때만 그 종류를 적어. 사람이 말로 팁·비교·후기·노하우를 설명하는 영상이면, AI 얘기를 하더라도 "none".
 
 캡션:
 """${caption.slice(0, 2000)}"""
 
-JSON 하나만: {"ai": AI 도구나 AI 결과물을 다루는 릴스면 true, "skill_intro": true 또는 false, "skill_names": ["이름", ...], "script": "말한 내용", "skill_what": "skill_intro면 소개된 스킬들이 하는 일 한 문장, 아니면 빈 문자열", "output": "image" | "video" | "text" | "automation" | "app" | "none", "shows": "output이 none이 아니면 화면에 나온 결과물의 모습 한 문장, none이면 빈 문자열", "summary": "릴스 내용 한 줄"}`;
+JSON 하나만: {"ai": AI 도구나 AI 결과물을 다루는 릴스면 true, "off_topic": true 또는 false, "skill_intro": true 또는 false, "skill_names": ["이름", ...], "script": "말한 내용", "skill_what": "skill_intro면 소개된 스킬들이 하는 일 한 문장, 아니면 빈 문자열", "output": "image" | "video" | "text" | "automation" | "app" | "none", "shows": "output이 none이 아니면 화면에 나온 결과물의 모습 한 문장, none이면 빈 문자열", "summary": "릴스 내용 한 줄"}`;
 
 // 2단계: 1단계 설명과 ㄸㄲ 결과물 설명만 비교 (글만)
 const PICK = (c: Cand[], output: string, shows: string) => `AI 프롬프트 사이트 "딸깍"의 매칭이야.
@@ -175,7 +177,7 @@ export async function matchReel(caption: string, urls?: string | string[], onlyV
     const output = String(seen.output || 'none');
     const shows = String(seen.shows || '').slice(0, 200);
     const names = [...new Set([...(Array.isArray(seen.skill_names) ? seen.skill_names : []).map(String), ...(read?.names || [])])].slice(0, 30);
-    const base: Match = { v: VERSION, names, script: read?.script || String(seen.script || '').slice(0, 6000), ...(by ? { by } : {}), ...(videoErr ? { err: videoErr } : {}), ai: !!seen.ai, output, shows, summary: String(seen.summary || '').slice(0, 200), id: null, confidence: 0, via, reason: '', hook: '', skillIntro: false };
+    const base: Match = { v: VERSION, names, script: read?.script || String(seen.script || '').slice(0, 6000), ...(by ? { by } : {}), ...(videoErr ? { err: videoErr } : {}), ai: !!seen.ai, ...(seen.off_topic === true && !seen.ai && !seen.skill_intro && !names.length ? { off: true } : {}), output, shows, summary: String(seen.summary || '').slice(0, 200), id: null, confidence: 0, via, reason: '', hook: '', skillIntro: false };
     if (seen.skill_intro) {
       const all = await allSkills();
       const same = matchSkills(names, all);
@@ -227,7 +229,7 @@ export const SIMILAR = '같은 스킬은 아직 딸깍에 없어서 비슷한 �
 const PAGE_ONLY = '인스타가 영상 대신 페이지 주소만 줌';
 export const NEED_VIDEO = '인스타가 영상을 주지 않는 릴스예요. 스킬 이름이 나온 화면을 캡처하거나 녹화해서 보내주시면 찾아드려요.';
 // 캡션만 보고 확실한 것을 못 찾은 경우
-const blind = (m: Match) => m.via === 'caption' && !!m.err && !m.skills?.length && !(m.id && m.confidence >= 0.85);
+const blind = (m: Match) => !m.off && m.via === 'caption' && !!m.err && !m.skills?.length && !(m.id && m.confidence >= 0.85);
 /** 딸깍에 없는 이름을 알려주는 글. 비슷한 것을 고른 답장에는 이미 없다고 적혀 있어 안 보냄 */
 export async function missingText(m: Match | null): Promise<string> {
   if (!m?.skillIntro || !m.skills?.length || m.similar || !m.names?.length) return '';
