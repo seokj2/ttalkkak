@@ -21,14 +21,15 @@ export type Match = {
   similar?: boolean; // 같은 스킬이 없어 비슷한 것을 고름
   names?: string[]; // 릴스에서 읽은 스킬·도구 이름
   script?: string; // 말한 내용 그대로 (대본)
+  err?: string; // 영상을 못 읽었으면 그 이유
   v?: number; // 분석 방식 번호. 낮으면 다시 분석
 };
 
 type Cand = { id: string; title: string; category: string; prompt: string; outcome?: string };
 
-export const VERSION = 2;
+export const VERSION = 3;
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
-const MAX_VIDEO = 18 * 1024 * 1024; // inline 한도 안쪽
+const MAX_VIDEO = 12 * 1024 * 1024; // 그대로 넣는 한도. base64로 바꾸면 1/3 커져서 20MB 요청 한도를 넘지 않게
 const MAX_UPLOAD = 150 * 1024 * 1024; // 이보다 크면 캡션만
 export let lastError = ''; // 마지막 분석 실패 이유 (로그용)
 const G = 'https://generativelanguage.googleapis.com';
@@ -103,6 +104,22 @@ ${list(c)}
 
 JSON 하나만: {"id": "고른 id 또는 null", "confidence": 0~1, "reason": "이유 한 줄", "hook": "고른 게 있으면 그 ㄸㄲ으로 뭘 만들 수 있는지 25자 안쪽 한 문장 (예: \\"내 사진으로 이런 3D 콩트 영상 만들기\\"), 없으면 빈 문자열"}`;
 
+// 화면 글자와 말에서 이름만 읽음. 한꺼번에 여러 가지를 물으면 작은 모델이 이름을 빠뜨려서 따로 물음
+const NAMES = `이 영상의 화면 글자, 자막, 음성에 나오는 도구·스킬·플러그인·앱·깃허브 저장소 이름을 처음부터 끝까지 전부 적어.
+- 1초만 지나가는 글자, 화면에 크게 뜨는 영어 단어, 여러 개를 나열한 목록도 하나씩 적어.
+- 한국어로 말한 이름은 원래 영어 이름으로 적어 (예: 테이스트 → Taste).
+- 영상에 없는 이름은 적지 마.
+JSON 하나만: {"names": ["이름", ...], "script": "말한 내용을 처음부터 끝까지 그대로"}`;
+
+async function readNames(part: object): Promise<{ names: string[]; script: string } | null> {
+  const dense = { ...part, video_metadata: { fps: 3 } }; // 기본은 1초에 한 장이라 빨리 지나가는 글자를 놓침
+  for (const [p, m] of [[dense, process.env.GEMINI_NAMES_MODEL || 'gemini-3.8-flash'], [dense, MODEL], [part, MODEL]] as [object, string][]) {
+    const j = await gemini([p, { text: NAMES }], m);
+    if (j) return { names: (Array.isArray(j.names) ? j.names : []).map(String).slice(0, 25), script: String(j.script || '').slice(0, 6000) };
+  }
+  return null;
+}
+
 async function gemini(parts: unknown[], model = MODEL): Promise<Record<string, unknown> | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) { lastError = 'no key'; return null; }
@@ -132,12 +149,13 @@ export async function matchReel(caption: string, videoUrl?: string): Promise<Mat
   const c = await candidates();
   const ids = new Set(c.map((x) => x.id));
 
-  const decide = async (seen: Record<string, unknown> | null, via: Match['via']): Promise<Match | null> => {
+  let videoErr = '';
+  const decide = async (seen: Record<string, unknown> | null, via: Match['via'], read?: Awaited<ReturnType<typeof readNames>>): Promise<Match | null> => {
     if (!seen) return null;
     const output = String(seen.output || 'none');
     const shows = String(seen.shows || '').slice(0, 200);
-    const names = (Array.isArray(seen.skill_names) ? seen.skill_names : []).map(String).slice(0, 15);
-    const base: Match = { v: VERSION, names, script: String(seen.script || '').slice(0, 6000), ai: !!seen.ai, output, shows, summary: String(seen.summary || '').slice(0, 200), id: null, confidence: 0, via, reason: '', hook: '', skillIntro: false };
+    const names = [...new Set([...(Array.isArray(seen.skill_names) ? seen.skill_names : []).map(String), ...(read?.names || [])])].slice(0, 30);
+    const base: Match = { v: VERSION, names, script: read?.script || String(seen.script || '').slice(0, 6000), ...(videoErr ? { err: videoErr } : {}), ai: !!seen.ai, output, shows, summary: String(seen.summary || '').slice(0, 200), id: null, confidence: 0, via, reason: '', hook: '', skillIntro: false };
     if (seen.skill_intro) {
       const all = await allSkills();
       const same = matchSkills(names, all);
@@ -161,20 +179,27 @@ export async function matchReel(caption: string, videoUrl?: string): Promise<Mat
   lastError = '';
   const part = await videoPart(videoUrl);
   if (part) {
-    const m = await decide(await gemini([part, { text: SEE(caption, true) }]), 'video');
+    const [seen, read] = await Promise.all([gemini([part, { text: SEE(caption, true) }]), isVideo(part) ? readNames(part as object) : null]);
+    // 전체 분석이 실패해도 이름을 읽었으면 그걸로 찾음
+    const m = await decide(seen || (read?.names.length ? { ai: true, skill_intro: true, skill_names: [], summary: caption.slice(0, 200) } : null), 'video', read);
     if (m) return m;
   }
+  videoErr = videoUrl ? lastError || '영상 분석 실패' : '영상 주소 없음';
   if (caption.trim().length < 10) { lastError ||= 'no caption'; return null; }
   return decide(await gemini([{ text: SEE(caption, false) }]), 'caption');
 }
 
 export const SIMILAR = '같은 스킬은 아직 딸깍에 없어서 비슷한 걸 골랐어요.';
+export const UNREAD = '릴스에서 스킬 이름을 못 읽어서 비슷한 걸 골랐어요.';
+export const similarText = (m: Match) => (m.names?.length && m.via === 'video' ? SIMILAR : UNREAD);
+/** 운영자에게만 보내는 분석 기록 */
+export const traceText = (m: Match | null) => `[분석 기록] ${!m ? '실패: ' + lastError : (m.via === 'video' ? '영상 봄' : '캡션만 봄 (' + (m.err || '?') + ')') + '\n읽은 이름: ' + (m.names?.join(', ') || '없음') + '\n대본: ' + (m.script || '없음').slice(0, 110)}`.slice(0, 320); // 인스타 글 한도 1000바이트
 
 export function replyText(m: Match | null): string {
   if (!m) return '지금은 분석이 잠깐 안 돼요. 조금 뒤에 다시 보내주세요.';
   if (m.skillIntro)
     return m.skills?.length
-      ? (m.similar ? SIMILAR : '릴스에 나온 스킬이에요') + '\n' + m.skills.map((k) => `${k.r}\n${SITE}/skills/${k.id}`).join('\n')
+      ? (m.similar ? similarText(m) : '릴스에 나온 스킬이에요') + '\n' + m.skills.map((k) => `${k.r}\n${SITE}/skills/${k.id}`).join('\n')
       : `릴스에 나온 스킬은 아직 딸깍에 없어요. 스킬 순위에서 비슷한 걸 찾아보세요.\n${SITE}/skills`;
   if (!m.ai) return 'AI로 만든 릴스를 보내주시면 딸깍에서 비슷한 ㄸㄲ을 찾아드려요.';
   if (m.output === 'none') return '설명 위주 릴스라 따라 할 결과물을 못 찾았어요. AI로 만든 결과물이 나오는 릴스를 보내주세요.';
@@ -244,6 +269,7 @@ export const metaHost = (u: string) => {
     return x.protocol === 'https:' && !x.port && !x.username && /(^|\.)(fbcdn\.net|cdninstagram\.com|fbsbx\.com|instagram\.com)$/.test(x.hostname);
   } catch { return false; }
 };
+const isVideo = (p: unknown) => /"mime_type":"video/.test(JSON.stringify(p).slice(0, 80));
 async function fetchMeta(url: string) {
   for (let i = 0, u = url; i < 4; i++) {
     if (!metaHost(u)) { lastError = 'video host blocked ' + u.slice(0, 60); return null; }
@@ -265,7 +291,9 @@ async function videoPart(url?: string): Promise<unknown | null> {
     if (!v.ok) { lastError = 'video ' + v.status; return null; }
     if (len > MAX_UPLOAD) { lastError = 'video too big ' + len; return null; }
     const buf = Buffer.from(await v.arrayBuffer());
-    const mime = (v.headers.get('content-type') || 'video/mp4').split(';')[0];
+    let mime = (v.headers.get('content-type') || 'video/mp4').split(';')[0];
+    if (mime === 'application/octet-stream' && buf.subarray(4, 8).toString() === 'ftyp') mime = 'video/mp4';
+    if (!/^(video|image)\//.test(mime)) { lastError = '영상이 아닌 응답 ' + mime; return null; }
     if (buf.length <= MAX_VIDEO) return { inline_data: { mime_type: mime, data: buf.toString('base64') } };
     if (buf.length <= MAX_UPLOAD) {
       const uri = await uploadVideo(buf, mime);
