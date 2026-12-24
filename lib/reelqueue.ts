@@ -12,7 +12,7 @@ type Pending = { pending: true; url: string; wait: Wait[]; at: string; tries: nu
 
 export const QUEUED = '영상을 읽고 있어요. 몇 분 걸려요. 다 되면 여기로 보내드릴게요. 급하시면 스킬 이름이 나온 화면을 캡처해서 보내주세요.';
 const FAILED = '이 릴스는 읽지 못했어요. 스킬 이름이 나온 화면을 캡처해서 보내주시면 찾아드려요.';
-const LEASE = 16 * 6e4; // 뮤즈의 한 번 실행이 최대 15분이라, 가져간 릴스는 16분 동안 다시 내주지 않음 (1분마다 확인하면 읽는 중인 것을 또 가져가므로)
+const LEASE = 6 * 6e4; // 뮤즈의 한 번 실행이 최대 5분이라, 가져간 릴스는 6분 동안 다시 내주지 않음 (1분마다 확인하면 읽는 중인 것을 또 가져가므로)
 const DAY = 20; // 하루에 새로 넣는 릴스 수. 뮤즈로 많이 긁어 오지 않게 작게 둠
 const WINDOW = 23 * 36e5; // 인스타는 마지막 메시지 뒤 24시간까지만 답장할 수 있음
 const NO_LIMIT = (process.env.IG_NO_LIMIT_SENDERS || '1679362250550695').split(',').map((x) => x.trim());
