@@ -18,7 +18,7 @@
 - 공개 중인데 Claude 검사가 빠진 25개를 검사할지 (`skill-check` 작업, 승인과 비용 필요)
 
 ## 다음 할 일
-1. 릴스에 나온 스킬(astryx, hairline, headroom, gsd-core, magic-mcp)은 1차 검사만 끝나고 검토 대기. 공개하려면 `skill-check` 의 `cand` 검사가 남음. 단 `cand` 는 정해진 주제로 찾은 저장소만 보므로, `skill-collect` 의 `repos` 처럼 저장소를 콕 집는 입력을 먼저 추가해야 함
+1. 릴스에 나온 스킬 6개(astryx, hairline, headroom, gsd-core, magic-mcp, Motionsites-AI/claude-skill)의 마지막 보안 검사를 `skill-check` 의 `cand` + `repos` 로 실행해 둠. 준석님 승인 뒤 결과를 보고 `skill-publish`(open) 로 공개
 2. 공개 보류 기준 '공격·우회용'이 이름에 crack 이 든 것까지 잡음(spritecast, codex-on-crack, agent-sprite-forge 등). `scripts/publish/run.mjs` 의 `ATTACK` 을 좁히기
 3. 실제 DM 확인 남은 것: 캡션 판단을 Claude Haiku 로 바꾼 뒤 릴스·게시글, 게시글 링크 붙여넣기, 대사 없는 결과물 영상, "아직 딸깍에 없는 스킬"
 4. MCP "최적 방법"(`lib/ways.ts`)을 자주 하는 일 10개로 넓히기. 지금 4개(유튜브, PDF·논문, 발표자료, 엑셀). 직접 해보고 되는 것만 넣기
@@ -29,6 +29,7 @@
 ## 최근에 끝낸 것 (2026-12-25)
 - 보류 스킬 310개 공개, DB에서 공개 중 875개 (`skill-publish` 를 `open` 으로 실행, 준석님 승인). 남은 74개는 검사 전 52, 확인 못 함 14, 공격·우회용 11 등
 - 스킬 페이지: 위험 표시가 있으면 "주의할 점을 확인했어요"를 눌러야 설치 명령이 보임. "이 스킬을 쓰면" 문구 뺌
+- 릴스 봇·MCP 이름 찾기: 글자가 겹치기만 해도 같은 스킬로 고르던 것 고침 (MotionSites → motion-skills). 이제 낱말 단위로 비교하고, 없으면 비슷한 것과 없는 이름을 같이 알려줌. 전에 잘못 저장된 결과도 다시 보낼 때 고쳐짐 (`lib/reelskills.ts`)
 - 첫 화면 문구 "딸깍. 해줘.", 스킬순위 분류 이름 "K-맞춤"
 
 ## 메타 뮤즈 (2026-12-25)

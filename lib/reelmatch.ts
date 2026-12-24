@@ -181,7 +181,7 @@ async function gemini(parts: unknown[], model = MODEL): Promise<Record<string, u
   }
 }
 
-export async function matchReel(caption: string, urls?: string | string[], onlyVideo = false): Promise<Match | null> {
+export async function matchReel(caption: string, urls?: string | string[], onlyVideo = false, watched = false): Promise<Match | null> {
   const c = await candidates();
   const ids = new Set(c.map((x) => x.id));
 
@@ -239,7 +239,7 @@ export async function matchReel(caption: string, urls?: string | string[], onlyV
   }
   videoErr = list.length ? lastError || '영상 분석 실패' : '영상 주소 없음';
   if (caption.trim().length < 10) { lastError ||= 'no caption'; return null; }
-  return decide(await askText(SEE(caption, false)), 'caption');
+  return decide(await askText(SEE(caption, false)), watched ? 'video' : 'caption') // watched: 뮤즈가 영상을 보고 적은 글;
 }
 
 export const SIMILAR = '같은 스킬은 아직 딸깍에 없어서 비슷한 걸 골랐어요.';
@@ -248,9 +248,9 @@ export const NEED_VIDEO = '인스타가 영상을 주지 않는 릴스예요. �
 export const FIRST_ONLY = '여러 장짜리 게시글은 첫 장만 보여요. 게시글 링크를 복사해서 보내주시면 끝까지 읽고 찾아드려요.';
 // 캡션만 보고 확실한 것을 못 찾은 경우
 const blind = (m: Match) => !m.off && m.via === 'caption' && !!m.err && !m.skills?.length && !(m.id && m.confidence >= 0.85);
-/** 딸깍에 없는 이름을 알려주는 글. 비슷한 것을 고른 답장에는 이미 없다고 적혀 있어 안 보냄 */
+/** 딸깍에 없는 스킬 이름을 알려주는 글 */
 export async function missingText(m: Match | null): Promise<string> {
-  if (!m?.skillIntro || !m.skills?.length || m.similar || !m.names?.length) return '';
+  if (!m?.skillIntro || !m.skills?.length || !m.names?.length) return '';
   const no = missingNames(m.names, await allSkills());
   if (!no.length) return '';
   const only = await skillsOnly(no.slice(0, 12), m.script || m.summary);
@@ -280,7 +280,9 @@ JSON: {"skills": ["이름 목록에 적힌 그대로", ...]}`).catch(() => null)
 export async function refresh(m: Match): Promise<Match> {
   if (!m.skillIntro || !m.names?.length) return m;
   const now = matchSkills(m.names, await allSkills());
-  return now.length ? { ...m, skills: now, similar: false } : m;
+  if (now.length) return { ...m, skills: now, similar: false };
+  // 전에 이름을 잘못 맞춰 저장한 결과면, 같은 스킬이라고 하지 않고 비슷한 것으로 바꿈
+  return m.similar || !m.skills?.length ? m : { ...m, similar: true, skills: searchSkills(m.summary, await allSkills(), 3).map(({ k }) => ({ id: k.id, r: k.r, ko: k.ko })) };
 }
 export const UNREAD = '릴스에서 스킬 이름을 못 읽어서 비슷한 걸 골랐어요.';
 export const similarText = (m: Match) => (m.names?.length && m.via === 'video' ? SIMILAR : UNREAD);

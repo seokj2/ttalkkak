@@ -295,12 +295,15 @@ async function ghJson(p) {
   }
   return null;
 }
+// REPOS 를 주면 그 저장소만 (릴스에 나왔는데 딸깍에 없는 것). 별 개수와 '스킬 배포용' 여부는 안 봄
+const ONLY = (process.env.REPOS || '').split(/[\s,]+/).filter((x) => /^[\w.-]+\/[\w.-]+$/.test(x)).slice(0, 30);
 async function cand() {
   const seed = new Set(JSON.parse(fs.readFileSync('data/seed.json', 'utf8')).skills.map((s) => s.r.toLowerCase()));
   const rows = [];
   for (let o = 0; ; o += 1000) { const p = await rest(`skills_extra?select=r,status,checks&order=r&limit=1000&offset=${o}`); rows.push(...p); if (p.length < 1000) break; }
   const have = new Map(rows.map((x) => [x.r.toLowerCase(), x])), found = new Map();
-  for (const t of TOPICS) for (let pg = 1; pg <= 10; pg++) {
+  for (const r of ONLY) { const it = await ghJson('repos/' + r); if (it?.full_name) found.set(it.full_name.toLowerCase(), it); else log(r + ' 못 찾음'); }
+  if (!ONLY.length) for (const t of TOPICS) for (let pg = 1; pg <= 10; pg++) {
     const j = await ghJson(`search/repositories?q=${encodeURIComponent(`topic:${t} stars:>=${MIN_STARS} archived:false fork:false`)}&sort=stars&per_page=100&page=${pg}`);
     for (const it of j?.items || []) found.set(it.full_name.toLowerCase(), it);
     await wait(2200);
@@ -344,7 +347,7 @@ async function cand() {
     if (j.desc) {
       j.d = answer(d1.get(`d${n}`));
       if (!j.d) { add('설명 실패'); continue; }
-      if (j.d.skill_repo === false) { add('스킬 배포용 아님'); await insert({ ...base(repo), ko: String(j.d.ko || '').slice(0, 60), status: 'rejected', checks: { ...j.checks, why: '스킬 배포용 저장소가 아님' } }); continue; }
+      if (j.d.skill_repo === false && !ONLY.length) { add('스킬 배포용 아님'); await insert({ ...base(repo), ko: String(j.d.ko || '').slice(0, 60), status: 'rejected', checks: { ...j.checks, why: '스킬 배포용 저장소가 아님' } }); continue; }
     }
     go.push([n, j]);
   }

@@ -78,7 +78,7 @@ export async function submitReel(sb: SupabaseClient, reelId: string, names: stri
     else {
       // 이름이 딸깍에 없으면 대본까지 읽고 ㄸㄲ이나 비슷한 스킬을 고름
       const t = await matchReel(
-        `(아래는 영상을 직접 본 사람이 적은 것이라, 화면에 보인 것으로 봐도 돼)\n[화면에 보이는 것] ${shows.slice(0, 700) || '적지 않음'}\n[나온 이름] ${names.join(', ').slice(0, 200) || '없음'}\n[말한 내용] ${script.slice(0, 600) || '대사 없음'}\n[캡션] ${caption.slice(0, 350)}`);
+        `(아래는 영상을 직접 본 사람이 적은 것이라, 화면에 보인 것으로 봐도 돼)\n[화면에 보이는 것] ${shows.slice(0, 700) || '적지 않음'}\n[나온 이름] ${names.join(', ').slice(0, 200) || '없음'}\n[말한 내용] ${script.slice(0, 600) || '대사 없음'}\n[캡션] ${caption.slice(0, 350)}`, undefined, false, true);
       if (t) m = { ...t, ...base, err: undefined };
     }
   }

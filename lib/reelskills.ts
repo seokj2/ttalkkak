@@ -4,10 +4,17 @@ import type { Skill } from './seed';
 const n = (s: string) => s.toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
 // "Taste Skill", "Impeccable 스킬" 처럼 붙는 말은 떼고 비교
 const core = (s: string) => n(s).replace(/(claude|agent)?(skills?|스킬|plugins?|플러그인|mcp)$/, '') || n(s);
+// 낱말 단위로 들어 있는지 봄. 글자만 보면 MotionSites 를 motion-skills 와 같은 것으로 착각함
+const words = (s: string) => s.toLowerCase().split(/[^a-z0-9가-힣]+/).filter(Boolean);
+const holds = (long: string, short: string) => {
+  const w = words(long);
+  return w.some((_, i) => { let j = ''; for (const x of w.slice(i)) { j += x; if (j === short) return true; if (j.length >= short.length) return false; } return false; });
+};
+const GENERIC = /^(claude|agent|ai|my|awesome)*(skills?|plugins?)?$/;
 // 이름만으로는 어느 스킬인지 알 수 없는 말
 const VAGUE = new Set(['claude', 'claudecode', 'claudedesign', 'codex', 'chatgpt', 'gpt', 'gemini', 'cursor', 'github', 'ai', 'mcp', 'skill', 'skills', '스킬', 'design', 'designer', '디자인', 'web', 'website', 'webdesign', 'webdesigner', '웹사이트', 'agent', 'agents', 'frontend', 'code', 'tools', 'prompt', 'anthropic', 'openai', 'google', 'vercel', 'microsoft']);
 // 스킬이 아니라 연결해서 쓰는 도구
-const TOOL = /^(figma|피그마|playwright|플레이라이트|notion|노션|canva|캔바|slack|슬랙|gmail|github|supabase|higgsfield|힉스필드|asana|granola|huggingface|허깅페이스|perplexity|퍼플렉시티|raycast|chatgpt)$/;
+const TOOL = /^(motion|figma|피그마|playwright|플레이라이트|notion|노션|canva|캔바|slack|슬랙|gmail|github|supabase|higgsfield|힉스필드|asana|granola|huggingface|허깅페이스|perplexity|퍼플렉시티|raycast|chatgpt)$/;
 
 // 목록에는 모음 이름만 있는데 릴스에서는 속에 든 스킬 이름으로 부르는 것
 const INSIDE: Record<string, string[]> = {
@@ -38,16 +45,22 @@ export function matchSkills(names: string[], skills: Skill[], max = 5): Hit[] {
     const home = skills.find((k) => k.r.toLowerCase() === inside(name));
     if (home) { if (!out.some((h) => h.id === home.id)) out.push({ id: home.id, r: home.r, ko: home.ko }); continue; }
     if (c.length < 3 || VAGUE.has(c) || VAGUE.has(a) || (TOOL.test(c) && !/skill|스킬/i.test(name))) continue;
+    // owner/repo 로 적혀 있으면 똑같은 저장소만
+    if (/^[\w.-]+\/[\w.-]+$/.test(name.trim())) {
+      const k = skills.find((x) => x.r.toLowerCase() === name.trim().toLowerCase());
+      if (k && !out.some((h) => h.id === k.id)) out.push({ id: k.id, r: k.r, ko: k.ko });
+      continue;
+    }
     let best: { k: Skill; v: number } | null = null;
     for (const k of skills) {
-      const [owner, repo] = k.r.split('/').map(n), rc = core(k.r.split('/')[1] || ''), sk = k.sk.map((x) => core(x[0]));
+      const [owner, repo] = k.r.split('/').map(n), raw = k.r.split('/')[1] || '', rc = core(raw), who = owner.replace(/(ai|labs?|hq|dev|official|app)$/, ''), sk = k.sk.map((x) => core(x[0]));
       const v =
         a === owner + repo || a === n(k.r) ? 6
         : c === rc || a === repo ? 5
-        : owner.length >= 7 && !VAGUE.has(owner) && (a.startsWith(owner) || owner === c) ? (VAGUE.has(rc) || rc === 'skills' || a.includes(rc) ? 4.5 : 3) // "Emil Kowalski Design" → emilkowalski/skills
+        : who.length >= 7 && !VAGUE.has(who) && (c === who || a === owner || holds(name, who)) ? (VAGUE.has(rc) || GENERIC.test(rc) || holds(name, rc) ? 4.5 : 3) // "Emil Kowalski Design" → emilkowalski/skills
         : sk.includes(c) ? 4
-        : rc.length >= 6 && !VAGUE.has(rc) && c.includes(rc) ? 3.5
-        : c.length >= 7 && rc.includes(c) ? 3
+        : rc.length >= 6 && !VAGUE.has(rc) && rc.length >= c.length * 0.6 && holds(name, rc) ? 3.5
+        : c.length >= 7 && c.length >= rc.length * 0.5 && holds(raw, c) ? 3
         : 0;
       if (v && (!best || v > best.v || (v === best.v && k.st > best.k.st))) best = { k, v };
     }

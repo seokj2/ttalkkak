@@ -14,6 +14,9 @@ on:
       max_usd:
         description: '이번에 쓸 수 있는 최대 금액(달러)'
         default: '10'
+      repos:
+        description: 'cand 에서 이 저장소만 검사 (예: meta/astryx, open-gsd/gsd-core)'
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -44,5 +47,6 @@ jobs:
           SUPABASE_URL: https://mqwlbwnbyvitpyepbklt.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
+          REPOS: ${{ inputs.repos }}
           LIMIT: ${{ inputs.limit }}
           MAX_USD: ${{ inputs.max_usd }}
