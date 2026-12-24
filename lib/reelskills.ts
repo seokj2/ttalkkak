@@ -12,6 +12,8 @@ const TOOL = /^(figma|피그마|playwright|플레이라이트|notion|노션|canv
 // 목록에는 모음 이름만 있는데 릴스에서는 속에 든 스킬 이름으로 부르는 것
 const INSIDE: Record<string, string[]> = {
   'anthropics/skills': ['frontend-design', 'canvas-design', 'skill-creator', 'algorithmic-art', 'theme-factory', 'webapp-testing', 'mcp-builder', 'brand-guidelines', 'web-artifacts-builder', 'slack-gif-creator', 'doc-coauthoring', 'internal-comms'],
+  'leonxlnx/taste-skill': ['design-taste-frontend'],
+  'open-gsd/gsd-core': ['gsd', 'get-shit-done'],
 };
 const inside = (name: string) => {
   const a = core(name).replace(/^(anthropics?|앤트로픽|앤스로픽|claude|클로드)/, '');
@@ -24,6 +26,7 @@ export type Hit = { id: string; r: string; ko: string };
 export function missingNames(names: string[], skills: Skill[]): string[] {
   return names.filter((x) => {
     const a = n(x), c = core(x);
+    if (/^(https?:\/\/|www\.)|^[\w-]+\.(sh|com|io|ai|dev|kr|org|net|studio|app)$/i.test(x.trim())) return false; // 사이트 주소
     return c.length >= 3 && !VAGUE.has(c) && !VAGUE.has(a) && !TOOL.test(c) && !matchSkills([x], skills).length;
   });
 }

@@ -193,8 +193,10 @@ async function handle(m: Msg) {
   // 같은 릴스는 저장된 결과 재사용
   let result: Match | null = null;
   if (sb && reelId) {
-    const { data } = await sb.from('ig_reels').select('result').eq('reel_id', reelId).maybeSingle();
-    if (data?.result && done(data.result as Match)) result = await refresh(data.result as Match); // 옛 방식 결과는 다시 분석
+    const { data } = await sb.from('ig_reels').select('caption,result').eq('reel_id', reelId).maybeSingle();
+    // 12/25 이전에 게시글 결과가 바로 앞 릴스에 잘못 저장된 것은 쓰지 않음 (캡션이 비어 있고, 뮤즈나 녹화로 읽은 표시가 없음)
+    const wrong = !!caption && !data?.caption && !/^(뮤즈|녹화)/.test((data?.result as Match | undefined)?.by || '');
+    if (data?.result && !wrong && done(data.result as Match)) result = await refresh(data.result as Match); // 옛 방식 결과는 다시 분석
   }
   if (!result && sb) {
     const over = await overLimit(sb, from);
@@ -215,12 +217,12 @@ async function handle(m: Msg) {
     if (fresh && result && reelId && (result.via === 'video' || !reel.payload?.url)) await sb.from('ig_reels').upsert({ reel_id: reelId, caption: caption.slice(0, 2000), result });
   }
   // 운영자가 영상을 못 받은 릴스를 공유한 뒤 바로 녹화·캡처를 보내면, 그 결과를 릴스에 저장해 다음부터 공유만 해도 답함
-  if (sb && fresh && !reelId && NO_LIMIT.includes(from) && result?.via === 'video' && !result.similar && (result.skills?.length || result.id)) {
+  if (sb && fresh && !reelId && ['image', 'video'].includes(String(reel.type)) && NO_LIMIT.includes(from) && result?.via === 'video' && !result.similar && (result.skills?.length || result.id)) {
     const { data: last } = await sb.from('ig_dm_log').select('reel_id,created_at').eq('sender', from).order('id', { ascending: false }).limit(1).maybeSingle();
     if (last?.reel_id && Date.now() - new Date(last.created_at).getTime() < 36e5) {
       const { data: had } = await sb.from('ig_reels').select('result').eq('reel_id', last.reel_id).maybeSingle();
       if (!done(had?.result as Match | undefined)) {
-        const { error } = await sb.from('ig_reels').upsert({ reel_id: last.reel_id, caption: '', result });
+        const { error } = await sb.from('ig_reels').upsert({ reel_id: last.reel_id, caption: '', result: { ...result, by: '녹화: ' + (result.by || '') } });
         note = error ? '릴스에 저장 실패: ' + error.message.slice(0, 60) : '바로 앞에 공유한 릴스에 저장함';
       }
     }
