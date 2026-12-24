@@ -17,12 +17,14 @@
 - 공개 중인데 Claude 검사가 빠진 25개를 검사할지 (`skill-check` 작업, 승인과 비용 필요)
 
 ## 다음 할 일
-1. MCP "최적 방법"(`lib/ways.ts`)을 자주 하는 일 10개로 넓히기. 지금은 유튜브 하나. 직접 해보고 되는 것만 넣기
-   - 유튜브 3번 방법(yt-dlp)은 아직 시험 안 함
+1. MCP "최적 방법"(`lib/ways.ts`)을 자주 하는 일 10개로 넓히기. 지금 4개(유튜브, PDF·논문, 발표자료, 엑셀). 직접 해보고 되는 것만 넣기
+   - 남은 후보: 회의록, AI 말투 고치기, 자소서, 쇼츠·릴스 대본, 이미지 만들기, 홈페이지 디자인
 2. 휴대폰 앱에서 "ChatGPT·Claude에서 열기"가 되는지, Claude에 로그인하지 않았을 때도 되는지 확인
 3. "내 목소리로 릴스 나레이션 넣기" 글 만들기 (방법 비교 필요)
 
 ## 최근에 끝낸 것 (2026-12-24)
+- MCP 최적 방법에 PDF·논문, 발표자료, 엑셀 추가 (`lib/ways.ts`). 윈도우에서 pypdf·python-pptx·openpyxl로 직접 해보고, 만든 파일을 실제 엑셀·파워포인트로 열어 확인. 채팅 앱 안에서 파일을 만드는 것은 시험 안 함
+- 유튜브 yt-dlp 명령 고침. 전 명령은 번역 자막에서 429로 막히고 ffmpeg가 없으면 srt 변환도 실패했음. 말하는 언어 하나만 srt로 바로 받게 바꿔 한국어·영어 영상에서 성공
 - MCP `get_skill` 실제 호출 확인 (클로드 코드에 연결된 딸깍 커넥터로). 단일 스킬(`a-alchaincyf-huashu-excel`)과 모음 속 스킬(`a-jsonbored-awesome-claude` / `csv-excel-data-wrangler`) 모두 지침 원문을 받아옴. 두 스킬 모두 정적 검사 기록(`chk`)이 없어 `needs.runs_programs` 등은 빠져서 나옴
 - MCP: 하려는 일의 최적 방법 안내, 스킬 지침 가져오기, 검색 개선 (`lib/skillsearch.ts`, `lib/ways.ts`, `app/api/mcp/route.ts`)
 - ChatGPT·Claude에서 열기: 긴 프롬프트를 한도에 맞게 줄여 채움. ChatGPT 3만 자, Claude 5만 8천 자 (`lib/seed.ts`)
