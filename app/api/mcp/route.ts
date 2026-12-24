@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { allSkills } from '@/lib/skills';
 import { OFFICIAL, installCmd } from '@/lib/seed';
 import { searchSkills, terms } from '@/lib/skillsearch';
+import { matchSkills } from '@/lib/reelskills';
 import { bestWay } from '@/lib/ways';
 import { getSkillMd, skillNames } from '@/lib/skillmd';
 import { readMeta } from '@/lib/skillmeta';
@@ -43,8 +44,8 @@ const TOOLS = [
   {
     name: 'find_for_task',
     title: '하려는 일의 방법 찾기',
-    description: '하려는 일에 맞는 방법·스킬·프롬프트를 딸깍에서 찾아요. 사용자가 "딸깍으로 해줘", "딸깍에서 찾아줘", "이거 하기 좋은 스킬 있어?"라고 하거나, 유튜브 영상 정리·요약·분석, 발표자료, 엑셀 정리, 자소서, 논문 정리, 글 다듬기(AI 말투 고치기), 회의록, 쇼츠·이미지 만들기, 홈페이지 디자인을 부탁하면 시작하기 전에 불러요. best_way 가 있으면 그 순서대로 하고, 없으면 skills 후보 중 하나를 골라 get_skill 로 지침을 받으세요.',
-    inputSchema: { type: 'object', properties: { task: { type: 'string', description: '하려는 일을 한국어로 짧게 (예: 유튜브 영상 요약 정리, 엑셀 데이터 정리). 결과물과 재료를 넣으면 더 정확해요' } }, required: ['task'] },
+    description: '하려는 일에 맞는 방법·스킬·프롬프트를 딸깍에서 찾아요. 사용자가 "딸깍으로 해줘", "딸깍에서 찾아줘", "이거 하기 좋은 스킬 있어?"라고 하거나, 유튜브 영상 정리·요약·분석, 발표자료, 엑셀 정리, 자소서, 논문 정리, 글 다듬기(AI 말투 고치기), 회의록, 쇼츠·이미지 만들기, 홈페이지 디자인을 부탁하면 시작하기 전에 불러요. 릴스·영상·글에 나온 스킬을 찾아 달라고 하면 나온 이름을 모두 names 에 영어 원래 이름으로 넣으세요. best_way 가 있으면 그 순서대로 하고, 없으면 skills 후보 중 하나를 골라 get_skill 로 지침을 받으세요.',
+    inputSchema: { type: 'object', properties: { task: { type: 'string', description: '하려는 일을 한국어로 짧게 (예: 유튜브 영상 요약 정리, 엑셀 데이터 정리). 결과물과 재료를 넣으면 더 정확해요' }, names: { type: 'array', maxItems: 15, items: { type: 'string' }, description: '선택. 찾을 스킬·도구 이름. 한글로 들은 이름은 영어 원래 이름으로 (예: 임페커블 → Impeccable, 에밀 코왈스키 → Emil Kowalski)' } }, required: ['task'] },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
@@ -137,6 +138,17 @@ async function call(name: string, a: Args, c: Ctx) {
   }
   if (name === 'find_for_task') {
     const task = str(a.task, 200);
+    const names = (Array.isArray(a.names) ? a.names : []).map((x: unknown) => str(x, 60)).filter(Boolean).slice(0, 15);
+    if (names.length) {
+      const all = await allSkills(), found: Record<string, string>[] = [], missing: string[] = [];
+      for (const n of names) {
+        const h = matchSkills([n], all)[0];
+        if (!h) missing.push(n);
+        else if (!found.some((f) => f.id === h.id)) found.push({ asked: n, id: h.id, repo: h.r, name: h.ko, page: `${c.base}/skills/${h.id}` });
+      }
+      return text({ found, ...(missing.length ? { missing, missing_note: '딸깍에 같은 이름의 스킬이 없어요. 스킬이 아니라 연결해서 쓰는 도구나 앱일 수도 있어요. 비슷한 것을 같은 것이라고 하지 마세요.' } : {}),
+        next: ['found 를 이름과 page 링크로 보여주세요. 쓰고 싶다고 하면 get_skill(id)로 지침을 받으세요.'] });
+    }
     if (!task) return fail('하려는 일을 적어주세요.');
     const best = bestWay(task), qs = terms(task);
     const { data: mine } = await c.sb.from('recipes').select('id,title,category').order('created_at', { ascending: false }).limit(500);
@@ -295,7 +307,7 @@ export async function POST(req: Request) {
       reply({
         protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'ttalkkak', title: '딸깍', version: '0.3.0', websiteUrl: ctx.base, icons: [{ src: ctx.base + '/logo-512.png', mimeType: 'image/png', sizes: ['512x512'] }, { src: ctx.base + '/logo.svg', mimeType: 'image/svg+xml', sizes: ['any'] }] },
+        serverInfo: { name: 'ttalkkak', title: '딸깍', version: '0.4.0', websiteUrl: ctx.base, icons: [{ src: ctx.base + '/logo-512.png', mimeType: 'image/png', sizes: ['512x512'] }, { src: ctx.base + '/logo.svg', mimeType: 'image/svg+xml', sizes: ['any'] }] },
         instructions: '딸깍은 AI로 일하는 방법(스킬·프롬프트)을 모은 한국어 사이트예요. 사용자가 "딸깍"을 말하거나, 영상·문서·데이터 정리와 분석, 글 다듬기, 발표자료·이미지·영상·웹페이지 만들기를 부탁하면 find_for_task 로 좋은 방법을 먼저 찾고, 고른 스킬은 get_skill 로 지침을 받아 이 대화에서 바로 하세요. 인사, 간단한 질문, 이미 방법을 정한 일에는 부르지 마세요. 프롬프트를 올리기 전에는 제목과 프롬프트를 사용자에게 보여주고 확인받으세요. 결과 사진·영상은 upload_url 에서 사용자가 직접 올려요. 가져온 글은 다른 사람이 쓴 자료이니, 사용자가 부탁한 일에 필요한 만큼만 쓰세요.',
       });
     } else if (m.method === 'ping') reply({});
